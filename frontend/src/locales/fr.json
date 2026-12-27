@@ -349,6 +349,10 @@
   "ihm_dossier_plusieurs": "Ranger plusieurs fichiers",
   "ihm_dossier_creer": "Créer",
   "ihm_dossier_nom_ph": "Nom du dossier",
-  "ihm_dossier_supprimer": "Supprimer le dossier vide",
-  "ihm_perso_dossier_nouveau": "Nouveau dossier"
+  "ihm_dossier_supprimer": "Supprimer le dossier (les fichiers restent)",
+  "ihm_perso_dossier_nouveau": "Nouveau dossier",
+  "ihm_dossier_sous": "Nouveau sous-dossier",
+  "ihm_dossier_importer": "Importer des fichiers ici",
+  "ihm_dossier_vide": "Dossier vide : glisse des fichiers ici",
+  "ihm_dossier_sortir": "Déposer ici pour sortir des dossiers"
 }

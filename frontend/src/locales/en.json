@@ -349,6 +349,10 @@
   "ihm_dossier_plusieurs": "Move several files",
   "ihm_dossier_creer": "Create",
   "ihm_dossier_nom_ph": "Folder name",
-  "ihm_dossier_supprimer": "Delete empty folder",
-  "ihm_perso_dossier_nouveau": "New folder"
+  "ihm_dossier_supprimer": "Delete folder (files are kept)",
+  "ihm_perso_dossier_nouveau": "New folder",
+  "ihm_dossier_sous": "New subfolder",
+  "ihm_dossier_importer": "Import files here",
+  "ihm_dossier_vide": "Empty folder: drag files here",
+  "ihm_dossier_sortir": "Drop here to take out of folders"
 }
