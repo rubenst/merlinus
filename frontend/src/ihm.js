@@ -16,7 +16,7 @@ import { creerVueArbre, uuidV4 as nouvelUUID } from './arbreboite.js';
 import { creerDecouverte } from './decouverte.js';
 import { aplatir, retablir, categorieDe } from './niveaux.js';
 
-import { EtatBoite, CatalogueInitial, RechercheCatalogue, EpisodesSerie, Internet, ArbreBoite, ArbreTravail, EnregistrerArbreTravail, Boites, NommerBoite, DemarrerVeille, PublierEditions, DefinirWifi, DefinirHoraires, LireHoraires, LireFavoris, LireEcoutes, RegleHeure, DernieresEcoutes, EjecterBoite, EtatSauvegarde, RestaurerBoite, RetirerBoite, SupprimerBoite, TelechargerEpisode, TelechargerImageSerie, EtatsBoite, EditionsEnAttente, EstimationStockage, LireStockage, TaillesArbre, EnregistrerSuivi, NouveautesAccueil, ImporterHistoirePerso, ListerHistoiresPerso, SupprimerHistoirePerso, DefinirIllustrationPerso, RenommerHistoirePerso, DefinirGroupePerso, RecupererContenu, DetecterEffacement, IgnorerEffacement, LireImagesDossiers, EnregistrerImagesDossiers, LireNiveaux, EnregistrerNiveaux, VerifierMiseAJour, JournaliserIHM } from '../wailsjs/go/app/App';
+import { EtatBoite, CatalogueInitial, RechercheCatalogue, EpisodesSerie, Internet, ArbreBoite, ArbreTravail, EnregistrerArbreTravail, Boites, NommerBoite, DemarrerVeille, PublierEditions, DefinirWifi, DefinirHoraires, LireHoraires, LireFavoris, LireEcoutes, RegleHeure, DernieresEcoutes, EjecterBoite, EtatSauvegarde, RestaurerBoite, RetirerBoite, SupprimerBoite, TelechargerEpisode, TelechargerImageSerie, EtatsBoite, EditionsEnAttente, EstimationStockage, LireStockage, TaillesArbre, EnregistrerSuivi, NouveautesAccueil, ImporterHistoirePerso, ImporterHistoirePersoReduit, ConversionDisponible, ListerHistoiresPerso, SupprimerHistoirePerso, DefinirIllustrationPerso, RenommerHistoirePerso, DefinirGroupePerso, RecupererContenu, DetecterEffacement, IgnorerEffacement, LireImagesDossiers, EnregistrerImagesDossiers, LireNiveaux, EnregistrerNiveaux, VerifierMiseAJour, JournaliserIHM } from '../wailsjs/go/app/App';
 import { EventsOn, BrowserOpenURL } from '../wailsjs/runtime/runtime';
 import { creerListeVirtuelle } from './vliste.js';
 import { creerLecteur, fmtTemps } from './lecteur.js';
@@ -1131,7 +1131,7 @@ export async function monterIHM(app) {
     const wrap = (inner) => '<span class="ep-ind">' + inner + '</span>';
     if (etat === 'boite') return wrap('<span class="ep-badge surboite">' + t('ihm_etat_boite') + '</span>' + del);
     if (etat === 'attente') return wrap('<span class="ep-badge attente" title="' + t('ihm_etat_attente') + '">' + t('ihm_etat_attente') + '</span>');
-    if (etat === 'ajout') return wrap('<span class="ep-badge ajout">' + t('ihm_etat_ajout') + '</span>' + del);
+    if (etat === 'ajout') return wrap('<button class="ep-del ep-annul" data-del title="' + escAttr(t('ihm_sync_non')) + '" aria-label="' + escAttr(t('ihm_sync_non')) + '">' + t('ihm_etat_ajout') + ' <span aria-hidden="true">✕</span></button>');
     if (etat === 'suppr') return wrap('<span class="ep-badge suppr">' + t('ihm_etat_suppr') + '</span>' + undo);
     if (etat === 'load') return wrap('<span class="ep-etat load"><span class="mini-spin"></span></span>');
     if (etat === 'err') return wrap('<span class="ep-etat err" title="' + t('ihm_etat_bloque') + '">⚠</span>');
@@ -1345,12 +1345,16 @@ export async function monterIHM(app) {
       const r = catDetail.querySelector('[data-retry]'); if (r) r.addEventListener('click', () => ouvrirSerie(p));
     }
   }
+  let epsEnListe = false;
+  try { epsEnListe = localStorage.getItem('vueEpisodes') === 'liste'; } catch (_) {}
   function afficherDetailSerie(p, feed, eps) {
     detruireVL();
     etatTransitoire = new Map();
     const deplies = new Set(); // cartes a description depliee : etat porte par le modele, pas la cellule
     catDetail.innerHTML = boutonRetour() + enteteSerie(p, feed)
-      + (eps.length ? '<div class="ep-grille"></div>'
+      + (eps.length ? '<div class="seg vue-seg vue-eps">' + [['liste', t('ihm_vue_liste')], ['icones', t('ihm_vue_icones')]]
+          .map(([v, lib]) => '<button type="button" data-vue-eps="' + v + '" aria-pressed="' + ((v === 'liste') === epsEnListe) + '">' + lib + '</button>').join('') + '</div>'
+        + '<div class="ep-grille' + (epsEnListe ? ' en-liste' : '') + '"></div>'
         : '<div class="empty"><div class="e-ico">🎧</div><p>' + t('ihm_ep_vide') + '</p></div>');
     lierRetour();
     const liste = catDetail.querySelector('.ep-grille');
@@ -1359,7 +1363,7 @@ export async function monterIHM(app) {
     // `cols` cartes. Le nombre de colonnes suit la largeur (re-montage au resize).
     const GAP = 20, MIN_CARTE = 280;
     let cols = 1;
-    const colonnesPour = (w) => Math.max(1, Math.floor((w + GAP) / (MIN_CARTE + GAP)));
+    const colonnesPour = (w) => (epsEnListe ? 1 : Math.max(1, Math.floor((w + GAP) / (MIN_CARTE + GAP))));
     const invaliderEp = (i) => { if (vlActive && i >= 0) vlActive.invalider(Math.floor(i / cols)); };
     const carteDe = (i) => (liste ? liste.querySelector('.ep-card[data-i="' + i + '"]') : null);
     // Lecteur unique de la serie (cle = index d'episode) : la lecture survit au
@@ -1464,6 +1468,14 @@ export async function monterIHM(app) {
       ech.remove();
       vlActive = creerListeVirtuelle({ hote: liste, nombre: Math.ceil(eps.length / cols), hauteurEstimee: hEstim, gap: GAP, rendre: rendreLigne });
     };
+    catDetail.querySelectorAll('[data-vue-eps]').forEach((b) => b.addEventListener('click', () => {
+      epsEnListe = b.getAttribute('data-vue-eps') === 'liste';
+      try { localStorage.setItem('vueEpisodes', epsEnListe ? 'liste' : 'icones'); } catch (_) {}
+      catDetail.querySelectorAll('[data-vue-eps]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      liste.classList.toggle('en-liste', epsEnListe);
+      liste.innerHTML = '';
+      monterGrille();
+    }));
     let tResize = 0;
     const surResize = () => {
       clearTimeout(tResize);
@@ -1485,6 +1497,11 @@ export async function monterIHM(app) {
     if (bs) bs.dataset.uuid = p.uuid || '';
     if (bs) bs.addEventListener('click', async () => {
       if (serieSuivie(p.uuid)) return;
+      if (eps.length > 50 && !bs.dataset.confirme) {
+        bs.dataset.confirme = '1';
+        bs.textContent = t('ihm_serie_confirmer', { n: eps.length });
+        return;
+      }
       bs.disabled = true; bs.classList.add('loading');
       const cat = await categoriePourSerie(p, bs);
       if (cat === null) { bs.disabled = false; bs.classList.remove('loading'); bs.textContent = t('ihm_serie_ajouter'); return; }
@@ -1584,7 +1601,7 @@ export async function monterIHM(app) {
     const undo = '<button class="ep-undo" data-act="arbre-undo" title="' + escAttr(t('ihm_perso_arbre_undo')) + '" aria-label="' + escAttr(t('ihm_perso_arbre_undo')) + '">' + icone('undo-2') + '</button>';
     const ligne = (inner) => '<span class="ep-ind">' + inner + '</span>';
     if (etat === 'boite') return ligne('<span class="ep-badge surboite">' + t('ihm_etat_boite') + '</span>' + rem);
-    if (etat === 'ajout') return ligne('<span class="ep-badge ajout">' + t('ihm_etat_ajout') + '</span>' + rem);
+    if (etat === 'ajout') return ligne('<button class="ep-del ep-annul" data-act="arbre-rem" title="' + escAttr(t('ihm_sync_non')) + '" aria-label="' + escAttr(t('ihm_sync_non')) + '">' + t('ihm_etat_ajout') + ' <span aria-hidden="true">✕</span></button>');
     if (etat === 'suppr') return ligne('<span class="ep-badge suppr">' + t('ihm_etat_suppr') + '</span>' + undo);
     return ligne('<button class="ep-add" data-act="arbre-add">' + t('ihm_add') + '</button>');
   }
@@ -1651,7 +1668,8 @@ export async function monterIHM(app) {
   function barreDossiers() {
     const outils = nouveauDans === '' ? saisieDossier()
       : '<button type="button" class="opt-btn" data-neuf="debut">' + icone('folder-plus') + ' ' + t('ihm_perso_dossier_nouveau') + '</button>'
-        + '<button type="button" class="opt-btn" data-importer' + (persoBusy ? ' disabled' : '') + '>' + icone('upload') + ' ' + t('ihm_perso_import') + '</button>';
+        + '<button type="button" class="opt-btn" data-importer' + (persoBusy ? ' disabled' : '') + '>' + icone('upload') + ' ' + t('ihm_perso_import') + '</button>'
+        + (conversion ? '<button type="button" class="opt-btn" data-reduire' + (persoBusy ? ' disabled' : '') + '>' + icone('upload') + ' ' + t('ihm_perso_reduire') + '</button>' : '');
     const vue = (val, texte) => '<button type="button" data-vue="' + val + '" aria-pressed="' + ((val === 'liste') === vueListe) + '">' + texte + '</button>';
     const bascule = '<div class="seg vue-seg">' + vue('liste', t('ihm_vue_liste')) + vue('icones', t('ihm_vue_icones')) + '</div>';
     const champ = '<input type="search" id="persoCherche" class="perso-cherche" autocomplete="off" spellcheck="false" placeholder="' + escAttr(t('ihm_perso_chercher')) + '" value="' + escAttr(recherche) + '">';
@@ -1660,6 +1678,8 @@ export async function monterIHM(app) {
   let vueListe = true; // l'arborescence par defaut
   try { vueListe = localStorage.getItem('vuePerso2') !== 'icones'; } catch (_) {}
   let imagesDossiers = {};
+  let conversion = false; // reduction de debit possible (Mac)
+  ConversionDisponible().then((v) => { conversion = !!v; if (persoListe.length) renderPerso(persoListe); }).catch(() => {});
   LireImagesDossiers().then((j) => { imagesDossiers = JSON.parse(j) || {}; if (persoListe.length) renderPerso(persoListe); }).catch(() => {});
   // Image choisie, sinon celle du premier audio illustre du dossier.
   const vignetteDossier = (g) => imagesDossiers[g]
@@ -1786,6 +1806,16 @@ export async function monterIHM(app) {
     document.addEventListener('keydown', echapMenu, true);
     window.addEventListener('scroll', fermerMenu, true);
   }
+  // Retire de la prochaine synchronisation les fichiers encore "a synchroniser".
+  const enAttente = (uuids) => uuids.filter((u) => etatUUID(u) === 'ajout');
+  async function nePasSynchroniser(uuids) {
+    for (const u of uuids) await retirerPersoArbre(u);
+    await chargerPerso();
+  }
+  const entreeSync = (uuids) => {
+    const a = enAttente(uuids);
+    return a.length ? [['undo-2', t('ihm_sync_non') + (a.length > 1 ? ' (' + a.length + ')' : ''), () => nePasSynchroniser(a)]] : [];
+  };
   function menuDe(el, x, y) {
     const carte = el.closest('.dossier-carte');
     if (carte) {
@@ -1794,6 +1824,7 @@ export async function monterIHM(app) {
       const n = persoListe.filter((h) => dansGroupe(h, g)).length;
       const e = [];
       if (n) e.push(['plus', t('ihm_groupe_boite'), faire('boite')]);
+      e.push(...entreeSync(persoListe.filter((h) => dansGroupe(h, g)).map((h) => h.uuid)));
       if (niveaux(g).length < 2) e.push(['folder-plus', t('ihm_dossier_sous'), faire('sous')]);
       e.push(['upload', t('ihm_dossier_importer'), faire('importer')],
         ['pencil', t('ihm_perso_renommer'), faire('nom')],
@@ -1809,12 +1840,13 @@ export async function monterIHM(app) {
     if (!h) return false;
     if (choisis.size > 1 && choisis.has(h.uuid)) { // plusieurs fichiers choisis
       ouvrirMenu(x, y, [['folder-plus', t('ihm_dossier_avec', { n: choisis.size }), () => dossierAvec([...choisis])],
-        ['folder', t('ihm_dossier_sortir_menu'), () => deplacerAnnulable([...choisis], '')]]);
+        ['folder', t('ihm_dossier_sortir_menu'), () => deplacerAnnulable([...choisis], '')], ...entreeSync([...choisis])]);
       return true;
     }
     const e = [['pencil', t('ihm_perso_renommer'), () => renommerPerso(h, c)],
       ['image', t('ihm_perso_illustrer'), () => illustrerPerso(h)],
       ['folder-plus', t('ihm_groupe_ranger'), () => grouperPerso(h, c)]];
+    e.unshift(...entreeSync([h.uuid]));
     if (h.groupe) e.push(['folder', t('ihm_dossier_sortir_menu'), () => deplacerAnnulable([h.uuid], '')]);
     e.push(['trash-2', t('ihm_perso_suppr'), () => supprimerPerso(h), h.referencee, t('ihm_perso_suppr_ref')]);
     ouvrirMenu(x, y, e);
@@ -2033,6 +2065,13 @@ export async function monterIHM(app) {
       wrap.addEventListener('contextmenu', (ev) => { if (!ev.target.closest('input') && menuDe(ev.target, ev.clientX, ev.clientY)) ev.preventDefault(); });
       wrap.addEventListener('click', (ev) => {
         if (ev.target.closest('[data-importer]')) { importerPerso(''); return; }
+        const red = ev.target.closest('[data-reduire]');
+        if (red) {
+          const r = red.getBoundingClientRect();
+          ouvrirMenu(r.left, r.bottom + 4, [['upload', t('ihm_reduire_voix'), () => importerPerso('', 64)],
+            ['upload', t('ihm_reduire_musique'), () => importerPerso('', 96)]]);
+          return;
+        }
         const ligne = ev.target.closest('.ep-card');
         if (ligne && !ev.target.closest('button, input, .track-bar, .ep-play')) {
           const u = ligne.getAttribute('data-uuid');
@@ -2146,15 +2185,17 @@ export async function monterIHM(app) {
     });
     inp.addEventListener('blur', () => valider(false));
   }
-  async function importerPerso(vers) {
+  async function importerPerso(vers, kbps) {
     if (persoBusy) return;
     persoBusy = true; renderPerso(await safePerso()); // reflete l'etat desactive
     let doublons = [];
+    let gain = 0;
     try {
       lecteurPerso.arreter(); // un re-import ecrit peut-etre le fichier en cours de lecture
       const groupe = vers; // importe dans un dossier : on y range
       const avant = new Set(persoListe.map((h) => h.uuid));
-      const nouvelles = (await ImporterHistoirePerso()) || []; // selection multiple
+      const nouvelles = (await (kbps ? ImporterHistoirePersoReduit(kbps) : ImporterHistoirePerso())) || []; // selection multiple
+      gain = nouvelles.reduce((n, h) => n + (h.gain || 0), 0);
       if (groupe) for (const h of nouvelles) if (!h.deja && !avant.has(h.uuid)) await DefinirGroupePerso(h.uuid, groupe);
       doublons = nouvelles.filter((h) => h.deja || h.semblable);
     } catch (e) {
@@ -2166,6 +2207,12 @@ export async function monterIHM(app) {
     persoBusy = false;
     await chargerPerso();
     annoncerDoublons(doublons, vers);
+    const msg = q('#groupeMsg');
+    if (gain > 0 && msg) {
+      const l = document.createElement('span');
+      l.textContent = t('ihm_reduire_gain', { mo: (gain / 1e6).toFixed(1).replace('.', ',') });
+      msg.appendChild(l); msg.hidden = false; msg.classList.add('doublons');
+    }
   }
   // Fichiers deja presents : dire lesquels et ou, et proposer quoi faire.
   function annoncerDoublons(liste, vers) {
@@ -2317,10 +2364,18 @@ export async function monterIHM(app) {
     const b = el && el.closest('[data-bloc]');
     const avant = new Set(persoListe.map((h) => h.uuid));
     await chargerPerso();
-    if (b) {
-      await deplacer(persoListe.filter((h) => !avant.has(h.uuid)).map((h) => h.uuid), b.getAttribute('data-bloc'));
-      await chargerPerso();
+    // Sous le dossier vise ; un dossier depose depuis le Finder garde sa
+    // structure (dans la limite de deux niveaux).
+    const cible = b ? b.getAttribute('data-bloc') : '';
+    const ranger = (p && p.ranger) || {};
+    const nouveaux = persoListe.filter((h) => !avant.has(h.uuid)).map((h) => h.uuid);
+    const parDossier = {};
+    for (const u of nouveaux) {
+      const g = normaliser([cible, ranger[u]].filter(Boolean).join(' / '));
+      if (g) (parDossier[g] = parDossier[g] || []).push(u);
     }
+    for (const [g, uuids] of Object.entries(parDossier)) await deplacer(uuids, g);
+    if (Object.keys(parDossier).length) await chargerPerso();
     annoncerDoublons(p && p.doublons, b && b.getAttribute('data-bloc'));
     if (p && p.erreur && !(p.importes > 0)) alert(t('ihm_perso_import_err') + '\n' + p.erreur);
   });

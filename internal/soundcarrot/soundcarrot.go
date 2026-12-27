@@ -30,7 +30,7 @@ const (
 	parallele   = 4         // requetes simultanees : on reste poli
 	tailleFiche = 256 << 10 // les ages sont vers 135 Ko dans la page
 	taillePlan  = 8 << 20
-	maxEpisodes = 30 // fiches d'episode lues par recherche
+	maxEpisodes = 60 // fiches d'episode lues par recherche
 )
 
 // Show est une emission referencee. Cle = "es/slug".

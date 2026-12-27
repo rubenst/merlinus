@@ -22,6 +22,10 @@ export function CatalogueInitial(arg1) {
   return window['go']['app']['App']['CatalogueInitial'](arg1);
 }
 
+export function ConversionDisponible() {
+  return window['go']['app']['App']['ConversionDisponible']();
+}
+
 export function DefinirGroupePerso(arg1, arg2) {
   return window['go']['app']['App']['DefinirGroupePerso'](arg1, arg2);
 }
@@ -108,6 +112,10 @@ export function IgnorerEffacement(arg1, arg2) {
 
 export function ImporterHistoirePerso() {
   return window['go']['app']['App']['ImporterHistoirePerso']();
+}
+
+export function ImporterHistoirePersoReduit(arg1) {
+  return window['go']['app']['App']['ImporterHistoirePersoReduit'](arg1);
 }
 
 export function Internet() {

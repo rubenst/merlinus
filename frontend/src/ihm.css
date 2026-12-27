@@ -741,3 +741,21 @@
 .menu-ctx .ic{width:16px;height:16px}
 .arbre.mosaique .ep-card.perso .perso-tools{left:auto;right:4px;top:4px}
 .count-note.doublons:not([hidden]){display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+/* Episodes : vue liste */
+.vue-eps{display:inline-flex;margin:0 0 14px}
+.ep-grille.en-liste .ep-card{display:flex;flex-direction:row;align-items:center;gap:14px;padding:8px 14px;margin:0;border-radius:12px;transform:none}
+.ep-grille.en-liste .ep-vis-wrap{position:relative;flex:none;width:56px;height:56px}
+.ep-grille.en-liste .ep-vis{width:56px;height:56px;aspect-ratio:auto;border-radius:10px}
+.ep-grille.en-liste .ep-duree,.ep-grille.en-liste .ep-fav{display:none}
+.ep-grille.en-liste .ep-play{position:absolute;inset:0;margin:auto;width:30px;height:30px}
+.ep-grille.en-liste .ep-play svg{width:13px;height:13px}
+.ep-grille.en-liste .ep-txt{flex:1;min-width:0;padding:0;text-align:left}
+.ep-grille.en-liste .ep-txt b{display:block;min-height:0;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ep-grille.en-liste .ep-date{min-height:0;margin:0}
+.ep-grille.en-liste .ep-card:not(.ouvert) .ep-desc{display:none}
+.ep-grille.en-liste .ep-card.ouvert .ep-txt b{white-space:normal}
+.ep-grille.en-liste .ep-pied{flex:none;margin:0;padding:0;border:0}
+.ep-grille.en-liste .track{position:absolute;left:14px;right:14px;bottom:0;margin:0;padding:0}
+.ep-del.ep-annul{width:auto;height:auto;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid rgba(123,216,143,.45);background:rgba(123,216,143,.14);color:#8fe0a4;font:inherit;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}
+.ep-del.ep-annul:hover{border-color:#ff9a9a;background:rgba(255,154,154,.16);color:#ffb3b3}
+.arbre.mosaique .ep-del.ep-annul{font-size:11px;padding:3px 7px;gap:4px}

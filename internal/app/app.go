@@ -1988,8 +1988,8 @@ func (a *App) catalogueInitial(source string) (_ []itunes.Podcast, err error) {
 	}
 	// Le classement iTunes peut renvoyer jusqu'a 200 series ; on borne l'affichage
 	// initial pour limiter le nombre de vignettes chargees (memoire webview).
-	if len(list) > 60 {
-		list = list[:60]
+	if len(list) > 200 {
+		list = list[:200]
 	}
 	return list, nil
 }

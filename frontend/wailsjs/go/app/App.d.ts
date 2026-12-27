@@ -15,6 +15,8 @@ export function Boites():Promise<Array<app.Boite>>;
 
 export function CatalogueInitial(arg1:string):Promise<Array<itunes.Podcast>>;
 
+export function ConversionDisponible():Promise<boolean>;
+
 export function DefinirGroupePerso(arg1:string,arg2:string):Promise<void>;
 
 export function DefinirHoraires(arg1:string,arg2:device.Horaires):Promise<void>;
@@ -58,6 +60,8 @@ export function EtatsBoite(arg1:string):Promise<app.EtatsUUID>;
 export function IgnorerEffacement(arg1:string,arg2:Array<string>):Promise<void>;
 
 export function ImporterHistoirePerso():Promise<Array<app.HistoirePerso>>;
+
+export function ImporterHistoirePersoReduit(arg1:number):Promise<Array<app.HistoirePerso>>;
 
 export function Internet():Promise<boolean>;
 

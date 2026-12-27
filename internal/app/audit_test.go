@@ -125,3 +125,27 @@ func TestImportSignaleLesDoublons(t *testing.T) {
 		t.Fatalf("meme titre : %+v %v", proche, err)
 	}
 }
+
+// Un dossier depose garde son nom et ses sous-dossiers, sur deux niveaux.
+func TestDossierDeposeGardeSaStructure(t *testing.T) {
+	racine := filepath.Join(t.TempDir(), "Contes")
+	for _, f := range []string{"a.mp3", "Grimm/b.mp3", "Grimm/Tome 1/c.m4a", ".cache/d.mp3", "notes.txt"} {
+		c := filepath.Join(racine, filepath.FromSlash(f))
+		if err := os.MkdirAll(filepath.Dir(c), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(c, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	chemins, groupes := deplierDossiers([]string{racine})
+	got := []string{}
+	for _, c := range chemins {
+		got = append(got, filepath.Base(c)+"="+groupes[c])
+	}
+	slices.Sort(got)
+	voulu := []string{"a.mp3=Contes", "b.mp3=Contes / Grimm", "c.m4a=Contes / Grimm"}
+	if !slices.Equal(got, voulu) {
+		t.Fatalf("%v", got)
+	}
+}

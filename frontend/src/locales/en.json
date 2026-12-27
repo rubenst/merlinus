@@ -367,5 +367,11 @@
   "ihm_doublon_deja": "“{titre}” is already there (in “{nom}”). No copy added.",
   "ihm_doublon_deplacer": "Move it to “{nom}”",
   "ihm_doublon_titre": "“{titre}” has the same title as a file already in “{nom}”. Both are kept.",
-  "ihm_doublon_retirer": "Remove the new one"
+  "ihm_doublon_retirer": "Remove the new one",
+  "ihm_perso_reduire": "Import and shrink",
+  "ihm_reduire_voix": "Stories and voice (64 kbit/s)",
+  "ihm_reduire_musique": "Music (96 kbit/s)",
+  "ihm_reduire_gain": "Shrunk: {mo} MB saved.",
+  "ihm_serie_confirmer": "Confirm: add {n} episodes",
+  "ihm_sync_non": "Don't sync"
 }

@@ -200,6 +200,7 @@ export namespace app {
 	    referencee: boolean;
 	    deja?: boolean;
 	    semblable?: string;
+	    gain?: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new HistoirePerso(source);
@@ -219,6 +220,7 @@ export namespace app {
 	        this.referencee = source["referencee"];
 	        this.deja = source["deja"];
 	        this.semblable = source["semblable"];
+	        this.gain = source["gain"];
 	    }
 	}
 	export class MiseAJour {

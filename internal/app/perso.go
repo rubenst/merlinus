@@ -3,7 +3,8 @@ package app
 import (
 	"encoding/base64"
 	"encoding/json"
-	"golang.org/x/text/unicode/norm"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/louis49/merlinus/internal/library"
 	"github.com/louis49/merlinus/internal/store"
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
+	"golang.org/x/text/unicode/norm"
 )
 
 const ficPerso = "travail/perso.json"
@@ -38,6 +40,7 @@ type HistoirePerso struct {
 	// meme titre (uuid de celui-ci).
 	Deja      bool   `json:"deja,omitempty"`
 	Semblable string `json:"semblable,omitempty"`
+	Gain      int64  `json:"gain,omitempty"` // octets economises par la reduction
 }
 
 var reCopie = regexp.MustCompile(`( \(\d+\)| copie( \d+)?| copy( \d+)?)+$`)
@@ -155,9 +158,50 @@ func (a *App) ImporterHistoirePerso() ([]HistoirePerso, error) {
 // bibliotheque et le registre perso. Dedup par uuid (meme contenu) : met a jour
 // l'entree existante en conservant sa date. Partage par le dialogue et le drop.
 func (a *App) importerChemin(chemin string) (HistoirePerso, error) {
+	return a.importer(chemin, 0)
+}
+
+// ConversionDisponible : la reduction de debit a l'import est-elle possible ?
+func (a *App) ConversionDisponible() bool { return library.ConversionDisponible() }
+
+// ImporterHistoirePersoReduit : comme ImporterHistoirePerso, en reencodant a
+// kbps kilobits par seconde (48 a 160).
+func (a *App) ImporterHistoirePersoReduit(kbps int) ([]HistoirePerso, error) {
+	debit := min(max(kbps, 48), 160) * 1000
+	chemins, err := wailsruntime.OpenMultipleFilesDialog(a.ctx, wailsruntime.OpenDialogOptions{
+		Title: "Choisir les fichiers audio à réduire",
+		Filters: []wailsruntime.FileFilter{
+			{DisplayName: "Audio (mp3, m4a, aac, wav, aiff, flac)", Pattern: "*.mp3;*.m4a;*.aac;*.mp4;*.wav;*.aif;*.aiff;*.flac"},
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := []HistoirePerso{}
+	var dernErr error
+	for _, c := range chemins {
+		h, e := a.importer(c, debit)
+		if e != nil {
+			dernErr = e
+			continue
+		}
+		out = append(out, h)
+	}
+	if len(out) == 0 && dernErr != nil {
+		return nil, dernErr
+	}
+	return out, nil
+}
+
+// importer : debit 0 garde l'audio tel quel, sinon le reencode.
+func (a *App) importer(chemin string, debit int) (HistoirePerso, error) {
 	// Meme fichier deja la et son audio intact : on ne touche a rien, pour
 	// garder le titre, l'illustration et le dossier choisis par l'utilisateur.
-	if uuid, err := library.UUIDAudioLocal(chemin); err == nil {
+	identifier := library.UUIDAudioLocal
+	if debit > 0 {
+		identifier = func(c string) (string, error) { return library.UUIDAudioReduit(c, debit) }
+	}
+	if uuid, err := identifier(chemin); err == nil {
 		for _, h := range a.lirePerso() {
 			if h.UUID == uuid && library.ExtensionAudio(uuid) != "" {
 				h.Img, h.Deja = imgDataURL(uuid), true
@@ -165,7 +209,13 @@ func (a *App) importerChemin(chemin string) (HistoirePerso, error) {
 			}
 		}
 	}
-	imp, err := library.ImporterAudioLocal(chemin)
+	var imp library.ImportPerso
+	var err error
+	if debit > 0 {
+		imp, err = library.ImporterAudioReduit(chemin, debit)
+	} else {
+		imp, err = library.ImporterAudioLocal(chemin)
+	}
 	if err != nil {
 		return HistoirePerso{}, err
 	}
@@ -196,6 +246,11 @@ func (a *App) importerChemin(chemin string) (HistoirePerso, error) {
 	a.ecrirePerso(l)
 	a.muPerso.Unlock()
 	h.Img, h.Semblable = imgDataURL(h.UUID), semblable
+	if debit > 0 {
+		if info, e := os.Stat(chemin); e == nil && info.Size() > h.Taille {
+			h.Gain = info.Size() - h.Taille
+		}
+	}
 	return h, nil
 }
 
@@ -208,6 +263,40 @@ func extAudioPerso(chemin string) bool {
 	return false
 }
 
+// deplierDossiers remplace chaque dossier par les audios qu'il contient, et
+// donne pour chacun le groupe a lui attribuer.
+func deplierDossiers(chemins []string) ([]string, map[string]string) {
+	out := []string{}
+	groupes := map[string]string{}
+	for _, racine := range chemins {
+		if info, err := os.Stat(racine); err != nil || !info.IsDir() {
+			out = append(out, racine)
+			continue
+		}
+		parent := filepath.Dir(racine)
+		_ = filepath.WalkDir(racine, func(c string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return nil
+			}
+			if c != racine && strings.HasPrefix(d.Name(), ".") {
+				if d.IsDir() {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if d.Type().IsRegular() && extAudioPerso(c) {
+				rel, e := filepath.Rel(parent, filepath.Dir(c))
+				if e == nil {
+					out = append(out, c)
+					groupes[c] = normaliserGroupe(filepath.ToSlash(rel))
+				}
+			}
+			return nil
+		})
+	}
+	return out, groupes
+}
+
 // onFileDrop : fichiers laches sur la zone "Mes histoires" (Wails renvoie les
 // chemins absolus). Importe les fichiers audio, ignore le reste, et notifie le
 // frontend (rafraichissement de la liste). Non bloquant pour l'IHM.
@@ -215,6 +304,10 @@ func (a *App) onFileDrop(x, y int, chemins []string) {
 	n := 0
 	var dernErr string
 	doublons := []HistoirePerso{}
+	// Dossiers laches : chaque nouveau fichier retient son dossier d'origine
+	// (deux niveaux au plus, comme dans "Mes histoires").
+	ranger := map[string]string{}
+	chemins, origine := deplierDossiers(chemins)
 	for _, c := range chemins {
 		if !extAudioPerso(c) {
 			continue
@@ -228,9 +321,12 @@ func (a *App) onFileDrop(x, y int, chemins []string) {
 			h.Img = ""
 			doublons = append(doublons, h)
 		}
+		if g := origine[c]; g != "" && !h.Deja {
+			ranger[h.UUID] = g
+		}
 		n++
 	}
-	wailsruntime.EventsEmit(a.ctx, "perso:depose", map[string]any{"importes": n, "erreur": dernErr, "x": x, "y": y, "doublons": doublons})
+	wailsruntime.EventsEmit(a.ctx, "perso:depose", map[string]any{"importes": n, "erreur": dernErr, "x": x, "y": y, "doublons": doublons, "ranger": ranger})
 }
 
 // RenommerHistoirePerso change le titre d'une histoire perso. Titre vide ignore.

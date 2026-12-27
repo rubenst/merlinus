@@ -5,7 +5,10 @@ package app
 // boutique iTunes espagnole.
 
 import (
+	"fmt"
+	"net/http"
 	"strings"
+	"sync"
 
 	"github.com/louis49/merlinus/internal/itunes"
 )
@@ -92,9 +95,59 @@ func (a *App) rechercheEspana(terme string) ([]itunes.Podcast, error) {
 	return append(out, series...), nil
 }
 
+// Sans "size" RTVE ne donne que les 20 derniers episodes ; une page en contient
+// 200 au plus. On lit jusqu'a pagesRTVE pages.
+const (
+	tailleRTVE = 200
+	pagesRTVE  = 10
+)
+
+func feedRTVE(hc *http.Client, flux string) (itunes.Feed, error) {
+	page := func(n int) (itunes.Feed, error) {
+		return itunes.ParseFeedComplet(hc, fmt.Sprintf("%s?size=%d&page=%d", flux, tailleRTVE, n))
+	}
+	f, err := page(1)
+	// Des items sans audio sont ecartes : une page "pleine" peut en compter un
+	// peu moins que la taille demandee.
+	if err != nil || len(f.Episodes) < tailleRTVE/2 {
+		return f, err
+	}
+	suites := make([][]itunes.Episode, pagesRTVE-1)
+	var wg sync.WaitGroup
+	jetons := make(chan struct{}, 4)
+	for i := range suites {
+		wg.Add(1)
+		jetons <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-jetons }()
+			if s, err := page(i + 2); err == nil {
+				suites[i] = s.Episodes
+			}
+		}()
+	}
+	wg.Wait()
+	vus := map[string]bool{}
+	for _, e := range f.Episodes {
+		vus[e.ID] = true
+	}
+	for _, s := range suites {
+		if len(s) == 0 {
+			break // fin du flux (ou page manquee) : pas de trou dans la liste
+		}
+		for _, e := range s {
+			if !vus[e.ID] {
+				vus[e.ID] = true
+				f.Episodes = append(f.Episodes, e)
+			}
+		}
+	}
+	return f, nil
+}
+
 func (a *App) feedEspana(id string) (itunes.Feed, error) {
 	if programme, ok := strings.CutPrefix(id, prefixeRTVE); ok {
-		return itunes.ParseFeedComplet(a.es.HTTP, fluxRTVE(programme))
+		return feedRTVE(a.es.HTTP, fluxRTVE(programme))
 	}
 	return a.es.Feed(id)
 }

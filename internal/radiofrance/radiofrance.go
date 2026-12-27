@@ -367,17 +367,10 @@ func (c *Client) Search(term string) ([]itunes.Podcast, error) {
 	if code != 200 {
 		return nil, fmt.Errorf("recherche RF : HTTP %d", code)
 	}
-	var env struct {
-		Result string `json:"result"`
+	root, err := racineRecherche(body)
+	if err != nil {
+		return nil, err
 	}
-	if json.Unmarshal([]byte(body), &env) != nil || env.Result == "" {
-		return nil, fmt.Errorf("réponse de recherche illisible")
-	}
-	var arr []any
-	if json.Unmarshal([]byte(env.Result), &arr) != nil {
-		return nil, fmt.Errorf("réponse de recherche illisible")
-	}
-	root := resoudre(arr, 0, map[int]any{}, map[int]bool{})
 	vus := map[string]bool{}
 	out := []itunes.Podcast{}
 	parcourir(root, func(o map[string]any) {
@@ -404,6 +397,27 @@ func (c *Client) Search(term string) ([]itunes.Podcast, error) {
 		})
 	})
 	return out, nil
+}
+
+// racineRecherche decode la reponse de la recherche. Le site l'a d'abord placee
+// dans "result", puis dans "data" : les deux sont acceptes.
+func racineRecherche(body string) (any, error) {
+	var env struct {
+		Result string `json:"result"`
+		Data   string `json:"data"`
+	}
+	illisible := fmt.Errorf("réponse de recherche illisible")
+	if json.Unmarshal([]byte(body), &env) != nil {
+		return nil, illisible
+	}
+	if env.Result == "" {
+		env.Result = env.Data
+	}
+	var arr []any
+	if json.Unmarshal([]byte(env.Result), &arr) != nil || len(arr) == 0 {
+		return nil, illisible
+	}
+	return resoudre(arr, 0, map[int]any{}, map[int]bool{}), nil
 }
 
 // texteRecherche nettoie le libellé d'un résultat (le champ text porte le titre,
