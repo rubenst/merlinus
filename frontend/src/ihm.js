@@ -1569,23 +1569,30 @@ export async function monterIHM(app) {
       + lecteurPerso.progres(h.uuid, h.duree)
       + '<div class="ep-pied">' + ligneArbrePerso(etat) + '</div></article>';
   }
-  let groupeActif = null; // null = tous, '' = sans groupe
-  const groupesPerso = () => [...new Set(persoListe.map((h) => h.groupe).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  let groupeActif = null; // null = tous, '' = sans groupe, "A" (et ses sous-groupes) ou "A / B"
+  const niveaux = (g) => (g ? g.split(' / ') : []);
+  const dansGroupe = (h, g) => g === null || (g === '' ? !h.groupe : h.groupe === g || (h.groupe || '').startsWith(g + ' / '));
+  const triés = (l) => [...new Set(l)].sort((a, b) => a.localeCompare(b));
+  const groupesPerso = () => triés(persoListe.map((h) => h.groupe).filter(Boolean));
   function barreGroupes() {
     const noms = groupesPerso();
     if (!noms.length) return '';
-    const bouton = (val, texte) => '<button data-groupe="' + escAttr(val === null ? '*' : '=' + val) + '" aria-pressed="' + (val === groupeActif) + '">' + texte + '</button>';
-    return '<div class="filtres"><div class="seg">' + bouton(null, t('ihm_filtre_tous'))
-      + noms.map((n) => bouton(n, esc(n))).join('')
-      + (persoListe.some((h) => !h.groupe) ? bouton('', t('ihm_groupe_aucun')) : '') + '</div>'
+    const bouton = (val, texte, presse) => '<button data-groupe="' + escAttr(val === null ? '*' : '=' + val) + '" aria-pressed="' + presse + '">' + texte + '</button>';
+    const haut = niveaux(groupeActif)[0];
+    const sous = haut ? noms.filter((n) => n.startsWith(haut + ' / ')) : [];
+    return '<div class="filtres"><div class="seg">' + bouton(null, t('ihm_filtre_tous'), groupeActif === null)
+      + triés(noms.map((n) => niveaux(n)[0])).map((n) => bouton(n, esc(n), n === haut)).join('')
+      + (persoListe.some((h) => !h.groupe) ? bouton('', t('ihm_groupe_aucun'), groupeActif === '') : '') + '</div>'
+      + (sous.length ? '<div class="seg">' + bouton(haut, t('ihm_filtre_tous'), groupeActif === haut)
+        + sous.map((n) => bouton(n, esc(niveaux(n)[1]), n === groupeActif)).join('') + '</div>' : '')
       + (groupeActif ? '<button class="opt-btn groupe-add" type="button" data-groupe-boite>' + icone('folder-plus') + ' ' + t('ihm_groupe_boite') + '</button>' : '')
       + '</div><p class="count-note" id="groupeMsg" hidden></p>';
   }
   function renderPerso(liste) {
     const wrap = q('#persoWrap'); if (!wrap) return;
     persoListe = liste;
-    if (groupeActif !== null && !persoListe.some((h) => (h.groupe || '') === groupeActif)) groupeActif = null;
-    const visibles = persoListe.filter((h) => groupeActif === null || (h.groupe || '') === groupeActif);
+    if (groupeActif !== null && !persoListe.some((h) => dansGroupe(h, groupeActif))) groupeActif = null;
+    const visibles = persoListe.filter((h) => dansGroupe(h, groupeActif));
     const imp = '<button class="dropzone" id="importBtn"' + (persoBusy ? ' disabled' : '') + '><span class="di">＋</span><span>'
       + t('ihm_perso_import') + '</span><small>' + t('ihm_perso_import_sub') + '</small></button>';
     wrap.innerHTML = barreGroupes() + '<div class="perso-grille">' + imp + visibles.map(cartePerso).join('') + '</div>';
@@ -1651,7 +1658,7 @@ export async function monterIHM(app) {
     const body = el && el.querySelector('.ep-txt');
     if (!body || body.querySelector('.perso-rename')) return;
     const inp = document.createElement('input');
-    inp.className = 'perso-rename'; inp.type = 'text'; inp.value = h.groupe || ''; inp.maxLength = 40;
+    inp.className = 'perso-rename'; inp.type = 'text'; inp.value = h.groupe || ''; inp.maxLength = 83;
     inp.placeholder = t('ihm_groupe_ph'); inp.setAttribute('list', 'groupesPerso');
     const choix = document.createElement('datalist'); choix.id = 'groupesPerso';
     groupesPerso().forEach((n) => { const o = document.createElement('option'); o.value = n; choix.appendChild(o); });
@@ -1737,34 +1744,45 @@ export async function monterIHM(app) {
     if (!fait) return;
     await chargerPerso();
   }
-  // Ajoute un groupe entier sous une categorie, dans un dossier a son nom (reutilise
-  // s'il existe deja). Les histoires deja rangees dans l'arbre ne bougent pas.
+  // Ajoute un groupe entier a la boite. Dans une categorie existante, groupe et
+  // sous-groupe deviennent dossier et sous-dossier ; en nouvelle categorie, le
+  // groupe est la categorie et le sous-groupe un dossier. Un conteneur de meme
+  // nom est reutilise ; les histoires deja rangees dans l'arbre ne bougent pas.
   async function ajouterGroupeArbre(nom, anchorEl) {
     const mac = box().mac; if (!mac || !nom) return;
-    const histoires = persoListe.filter((h) => h.groupe === nom);
+    const histoires = persoListe.filter((h) => dansGroupe(h, nom));
+    // Titre limite a 63 octets sur la boite.
+    const titrer = (n) => { let v = ''; for (const ch of n) { if (new TextEncoder().encode(v + ch).length > 63) break; v += ch; } return v; };
+    const illustrer = async (titre) => {
+      try { return await genererIllustration({ nom: titre, icone: ICONE_DEFAUT, couleur: COULEUR_DEFAUT }); } catch (_) { return ''; /* signale a la synchro */ }
+    };
+    const haut = titrer(niveaux(nom)[0]);
     const cats = await categoriesBoite(mac);
-    const catUUID = await choisirCategorie(cats, anchorEl); // liste vide : le dit
+    cats.push({ uuid: '*nouvelle', title: t('ihm_groupe_nouvelle_cat', { nom: haut }), img: await illustrer(haut) });
+    const catUUID = await choisirCategorie(cats, anchorEl);
     if (!catUUID) return;
     for (const h of histoires) await assurerIllustrationPerso(h);
-    // Titre limite a 63 octets sur la boite.
-    let titre = '';
-    for (const ch of nom) { if (new TextEncoder().encode(titre + ch).length > 63) break; titre += ch; }
-    let img = '';
-    try { img = await genererIllustration({ nom: titre, icone: ICONE_DEFAUT, couleur: COULEUR_DEFAUT }); } catch (_) { /* signale a la synchro */ }
     let ajoutees = 0;
-    await modifierTravail(mac, (a) => {
-      const cat = a.find((c) => c.uuid === catUUID);
-      if (!cat) return false;
-      if (!Array.isArray(cat.child)) cat.child = [];
-      const manquantes = histoires.filter((h) => !contientUUID(a, h.uuid));
-      if (!manquantes.length) return false;
-      let dossier = cat.child.find((c) => Array.isArray(c.child) && !c._rem && (c._titre || c.title) === titre);
-      if (!dossier) {
-        dossier = { uuid: nouvelUUID(), title: titre, child: [], _new: true, _dossier: true, _img: img };
-        cat.child.push(dossier);
+    await modifierTravail(mac, async (a) => {
+      const cat = catUUID === '*nouvelle' ? null : a.find((c) => c.uuid === catUUID);
+      if (catUUID !== '*nouvelle' && !cat) return false;
+      for (const h of histoires) {
+        if (contientUUID(a, h.uuid)) continue;
+        let parent = cat;
+        for (const niveau of niveaux(h.groupe)) {
+          const titre = titrer(niveau);
+          const freres = parent ? (parent.child || (parent.child = [])) : a;
+          let d = freres.find((c) => Array.isArray(c.child) && !c._rem && (c._titre || c.title) === titre);
+          if (!d) {
+            d = { uuid: nouvelUUID(), title: titre, child: [], _new: true, _dossier: true, _img: await illustrer(titre) };
+            freres.push(d);
+          }
+          parent = d;
+        }
+        parent.child.push({ uuid: h.uuid, title: h.titre, add_time: Math.floor(Date.now() / 1000), _new: true });
+        ajoutees++;
       }
-      for (const h of manquantes) dossier.child.push({ uuid: h.uuid, title: h.titre, add_time: Math.floor(Date.now() / 1000), _new: true });
-      ajoutees = manquantes.length;
+      return ajoutees > 0;
     });
     await chargerPerso();
     const msg = q('#groupeMsg');

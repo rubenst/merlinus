@@ -321,7 +321,7 @@
   "ihm_filtre_sans_age": "Séries sans âge indiqué, masquées : {n}",
   "ihm_groupe_aucun": "Sans groupe",
   "ihm_groupe_ranger": "Ranger dans un groupe",
-  "ihm_groupe_ph": "Nom du groupe, puis Entrée",
+  "ihm_groupe_ph": "Groupe / sous-groupe, puis Entrée",
   "ihm_recup": "Récupérer le contenu effacé",
   "ihm_recup_aide": "Après une synchro de l'application officielle : remet ce que Merlinus avait envoyé sur la boîte.",
   "ihm_recup_ing": "Comparaison avec la boîte…",
@@ -329,8 +329,9 @@
   "ihm_recup_rien": "Aucune histoire à renvoyer. Lance quand même une synchro : les fichiers seront vérifiés.",
   "ihm_recup_perdus": "Sans fichier sur cet ordinateur : {n}.",
   "ihm_groupe_boite": "Ajouter le groupe à la boîte",
-  "ihm_groupe_ajoute": "Histoires ajoutées au dossier : {n}. Synchronise depuis l'onglet Boîte.",
+  "ihm_groupe_ajoute": "Histoires ajoutées à la boîte : {n}. Synchronise depuis l'onglet Boîte.",
   "ihm_groupe_deja": "Tout ce groupe est déjà dans l'arbre de la boîte.",
   "ihm_efface_alerte": "Histoires effacées de la boîte depuis le dernier envoi : {n}.",
-  "ihm_efface_ignorer": "Ignorer"
+  "ihm_efface_ignorer": "Ignorer",
+  "ihm_groupe_nouvelle_cat": "Nouvelle catégorie « {nom} »"
 }

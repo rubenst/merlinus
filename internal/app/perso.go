@@ -197,10 +197,7 @@ func (a *App) RenommerHistoirePerso(uuid, titre string) {
 
 // DefinirGroupePerso range une histoire dans un groupe (vide : aucun).
 func (a *App) DefinirGroupePerso(uuid, groupe string) {
-	groupe = strings.TrimSpace(groupe)
-	if r := []rune(groupe); len(r) > 40 {
-		groupe = string(r[:40])
-	}
+	groupe = normaliserGroupe(groupe)
 	a.muPerso.Lock()
 	defer a.muPerso.Unlock()
 	l := a.lirePerso()
@@ -211,6 +208,18 @@ func (a *App) DefinirGroupePerso(uuid, groupe string) {
 			return
 		}
 	}
+}
+
+// normaliserGroupe : "Groupe" ou "Groupe / Sous-groupe" (deux niveaux au plus,
+// 40 caracteres chacun).
+func normaliserGroupe(s string) string {
+	parts := []string{}
+	for _, p := range strings.Split(s, "/") {
+		if r := []rune(strings.TrimSpace(p)); len(r) > 0 && len(parts) < 2 {
+			parts = append(parts, strings.TrimSpace(string(r[:min(len(r), 40)])))
+		}
+	}
+	return strings.Join(parts, " / ")
 }
 
 // SupprimerHistoirePerso retire une histoire du registre et de la bibliotheque.
