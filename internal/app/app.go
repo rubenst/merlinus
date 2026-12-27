@@ -17,6 +17,7 @@ import (
 	"github.com/louis49/merlinus/internal/library"
 	"github.com/louis49/merlinus/internal/playlist"
 	"github.com/louis49/merlinus/internal/radiofrance"
+	"github.com/louis49/merlinus/internal/soundcarrot"
 	"github.com/louis49/merlinus/internal/store"
 	"github.com/louis49/merlinus/internal/webradio"
 
@@ -102,9 +103,11 @@ type EtatImages struct {
 type App struct {
 	ctx context.Context
 
-	it *itunes.Client
-	es *itunes.Client // boutique espagnole (source "espana")
-	rf *radiofrance.Client
+	it   *itunes.Client
+	es   *itunes.Client // boutique espagnole (source "espana")
+	sc   *soundcarrot.Client
+	muSC sync.Mutex // une seule indexation SoundCarrot a la fois
+	rf   *radiofrance.Client
 
 	mu          sync.Mutex
 	enVeille    bool
@@ -141,6 +144,7 @@ func NewApp() *App {
 	return &App{
 		it:      itunes.New(),
 		es:      &itunes.Client{HTTP: itunes.New().HTTP, Pays: "ES"},
+		sc:      soundcarrot.New(),
 		rf:      rf,
 		sonde:   joignabilite{origine: "sonde"},
 		version: versionDev,
@@ -757,6 +761,8 @@ func (a *App) uuidsCatalogue(src, id string) ([]string, error) {
 		}
 	} else if src == sourceEspana {
 		feed, err = a.feedEspana(id)
+	} else if src == sourceSoundCarrot {
+		feed, err = a.feedSoundCarrot(id)
 	} else {
 		feed, err = a.it.Feed(id)
 	}
@@ -1919,6 +1925,9 @@ func (a *App) CatalogueInitial(source string) (_ []itunes.Podcast, err error) {
 	if source == sourceEspana {
 		return a.listeEspana()
 	}
+	if source == sourceSoundCarrot {
+		return a.listeSoundCarrot()
+	}
 	list, err := a.it.Chart()
 	if err != nil {
 		return nil, err
@@ -1946,6 +1955,9 @@ func (a *App) RechercheCatalogue(source, terme string) (_ []itunes.Podcast, err 
 	}
 	if source == sourceEspana {
 		return a.rechercheEspana(terme)
+	}
+	if source == sourceSoundCarrot {
+		return a.rechercheSoundCarrot(terme)
 	}
 	series, err := a.it.Search(terme)
 	if err != nil {
@@ -1985,6 +1997,9 @@ func (a *App) EpisodesSerie(source, id string) (_ itunes.Feed, err error) {
 	}
 	if source == sourceEspana {
 		return a.feedEspana(id)
+	}
+	if source == sourceSoundCarrot {
+		return a.feedSoundCarrot(id)
 	}
 	return a.it.Feed(id)
 }
