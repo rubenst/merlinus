@@ -87,6 +87,8 @@ export function creerVueArbre(opts) {
   let macBoite = '';                 // MAC de la boite active (URL des illustrations en cache)
   let creating = false;              // formulaire "nouvelle catégorie" ouvert ?
   const imagesEchec = new Set();     // uuids sans illustration en cache (évite de re-tenter)
+  const choisis = new Set();          // noeuds selectionnes (objets de l'arbre)
+  let annulation = null;              // dernier deplacement, annulable
   let favSet = new Set();            // uuids favoris (fav.bin, lecture seule) -> etoile
   // gen : incremente a chaque charger()/vide(). Une operation asynchrone (image,
   // radios) note gen au depart et abandonne si l'arbre a ete recharge entre-temps
@@ -260,13 +262,14 @@ export function creerVueArbre(opts) {
 
   function renderNode(node, path, level, ancRem, sousRadio) {
     const rem = ancRem || !!node._rem;
+    const sel = choisis.has(node) ? ' choisi' : '';
     // Station radio : enfant d'un conteneur webradio. Rendu comme une histoire
     // (pas de chevron, pas de compteur, pas de depliage), mais on garde le grip
     // pour reordonner et le badge "nouvelle" si non synchronisee.
     if (sousRadio) {
       const dndH = ' data-dnd="' + path + '"';
       const gripH = '<span class="bt-grip" data-grip title="Réordonner" aria-hidden="true">⠿</span>';
-      return '<div class="bt-node bt-hist bt-radio-sta' + (rem ? ' rem' : '') + '"' + dndH + '>'
+      return '<div class="bt-node bt-hist bt-radio-sta' + (rem ? ' rem' : '') + sel + '"' + dndH + '>'
         + '<div class="bt-row">'
           + gripH
           + illustration(node, 'hist', path, false)
@@ -298,7 +301,7 @@ export function creerVueArbre(opts) {
           + (ancRem ? '<span class="bt-badge rem">' + t('ihm_arbre_a_retirer') + '</span>' : boutonRem(path, rem));
       const dnd = ' data-dnd="' + path + '"';
       const grip = '<span class="bt-grip" data-grip title="' + escAttr(t('ihm_arbre_grip')) + '" aria-hidden="true">⠿</span>';
-      return '<div class="bt-node bt-' + type + (rem ? ' rem' : '') + (open ? ' open' : '') + '"' + dnd + '>'
+      return '<div class="bt-node bt-' + type + (rem ? ' rem' : '') + (open ? ' open' : '') + sel + '"' + dnd + '>'
         + '<div class="bt-row bt-clic" data-act="toggle" data-path="' + path + '" role="button" tabindex="0" aria-expanded="' + (open ? 'true' : 'false') + '">'
           + grip
           + '<span class="bt-chev" aria-hidden="true">▸</span>'
@@ -312,7 +315,7 @@ export function creerVueArbre(opts) {
     // (niveau 2, sans serie) est deplacable entre categories par drag&drop.
     const dndH = ' data-dnd="' + path + '"';
     const gripH = '<span class="bt-grip" data-grip title="' + escAttr(t('ihm_arbre_grip')) + '" aria-hidden="true">⠿</span>';
-    return '<div class="bt-node bt-hist' + (rem ? ' rem' : '') + '"' + dndH + '>'
+    return '<div class="bt-node bt-hist' + (rem ? ' rem' : '') + sel + '"' + dndH + '>'
       + '<div class="bt-row">'
         + gripH
         + illustration(node, 'hist', path, false)
@@ -329,7 +332,11 @@ export function creerVueArbre(opts) {
       ? arbre.map((c, i) => renderNode(c, String(i), 1, false)).join('')
       : '<div class="bt-empty">' + t('ihm_arbre_vide') + '</div>';
     // "Nouvelle catégorie", puis "Ajouter les radios" seulement si absentes.
-    host.innerHTML = cats + controleCreer();
+    const info = annulation
+      ? '<p class="count-note bt-annulation">' + esc(t('ihm_boite_deplaces', { n: annulation.nb, nom: annulation.nom || t('ihm_boite_racine') }))
+        + ' <button type="button" class="lien" data-annuler-depl>' + esc(t('ihm_dossier_annuler')) + '</button></p>'
+      : '';
+    host.innerHTML = info + cats + controleCreer();
     if (creating) { const inp = host.querySelector('#btNouvelleCat'); if (inp) inp.focus(); }
     // Image absente du cache -> on la mémorise et on retombe sur le dégradé.
     host.querySelectorAll('.bt-illimg').forEach((im) => im.addEventListener('error', () => {
@@ -464,81 +471,180 @@ export function creerVueArbre(opts) {
     else if (e.key === 'Escape') { const c = inp.parentElement.querySelector('[data-act$="-annuler"]'); if (c) c.click(); }
   });
 
-  // ---- Drag & drop : réordonner les catégories, et les séries (au sein d'une
-  // catégorie ou d'une catégorie à l'autre). Poignée ⠿. ----
-  let drag = null;       // etat du drag en cours (geometrie FIGEE au demarrage)
-  let dropCible = null;  // cible calculee au dragover, appliquee au drop
-  function nettoyerReperes() {
-    host.querySelectorAll('.bt-gap-before,.bt-gap-after,.dropinto').forEach((n) => n.classList.remove('bt-gap-before', 'bt-gap-after', 'dropinto'));
-  }
-  host.addEventListener('mousedown', (e) => {
-    const grip = e.target.closest('[data-grip]');
-    if (grip) { const node = grip.closest('.bt-node'); if (node) node.setAttribute('draggable', 'true'); }
-  });
-  // On FIGE au dragstart la geometrie des cibles (centres verticaux). La position
-  // d'insertion se decide ensuite d'apres ces centres figes, jamais d'apres
-  // l'element sous le curseur : ouvrir l'espace ne deplace donc plus la decision
-  // (sinon boucle de retroaction = l'IHM "tremble", cf. mesure Patchright).
-  host.addEventListener('dragstart', (e) => {
-    const node = e.target.closest('.bt-node[draggable="true"]');
-    if (!node) { e.preventDefault(); return; }
-    const chemin = node.getAttribute('data-dnd');
-    const niveau2 = chemin.indexOf('.') >= 0; // "0.3" = dans un conteneur ; "0" = categorie
-    const centre = (el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
-    let cibles = [], parentBounds = null, dossiers = [];
-    if (niveau2) {
-      const cont = node.parentElement;
-      cibles = Array.from(cont.children).filter((c) => c.matches && c.matches('.bt-node[data-dnd]'))
-        .map((el) => ({ path: el.getAttribute('data-dnd'), el, mid: centre(el) }));
-      const parentEl = cont.closest('.bt-node');
-      if (parentEl) { const r = parentEl.getBoundingClientRect(); parentBounds = [r.top, r.bottom]; }
-      const parentPath = chemin.split('.').slice(0, -1).join('.');
-      dossiers = Array.from(host.querySelectorAll('.bt-node.bt-cat, .bt-node.bt-serie'))
-        .filter((el) => destinationValide(chemin, parentPath, el.getAttribute('data-dnd')))
-        .map((el) => {
-          const r = el.querySelector(':scope > .bt-row').getBoundingClientRect();
-          // Dossier frere : ses bords servent encore a reordonner.
-          const marge = el.parentElement === cont ? r.height * 0.25 : 0;
-          return { path: el.getAttribute('data-dnd'), el, top: r.top + marge, bottom: r.bottom - marge };
-        });
-    } else {
-      cibles = Array.from(host.querySelectorAll('.bt-cat[data-dnd]'))
-        .map((el) => ({ path: el.getAttribute('data-dnd'), el, mid: centre(el) }));
+  // ---- Glisser-deposer, comme dans "Mes histoires" : toute la ligne se saisit,
+  // on lache DANS un dossier ou ENTRE deux lignes. Gere a la souris : le
+  // glisser-deposer HTML5 est capricieux dans la webview. ----
+  let glisse = null;        // { nodes, x, y, parti, fantome, cible, survol, minuterie }
+  let vientDeGlisser = false;
+  let ancre = null;         // debut d'une selection Maj-clic
+
+  function cheminDe(node, liste = arbre, prefixe = '') {
+    for (let i = 0; i < liste.length; i++) {
+      const p = prefixe + i;
+      if (liste[i] === node) return p;
+      if (estConteneur(liste[i])) { const r = cheminDe(node, liste[i].child, p + '.'); if (r) return r; }
     }
-    drag = { path: chemin, niveau2, cibles, parentBounds, dossiers };
-    dropCible = null;
-    node.classList.add('dragging');
-    e.dataTransfer.effectAllowed = 'move';
-    try { e.dataTransfer.setData('text/plain', chemin); } catch (_) { /* ignore */ }
-  });
-  // poserEspace : ouvre un espace a l'index d'insertion (centres figes).
-  function poserEspace(cibles, y) {
-    let k = 0; while (k < cibles.length && cibles[k].mid < y) k++;
-    if (k < cibles.length) cibles[k].el.classList.add('bt-gap-before');
-    else if (cibles.length) cibles[cibles.length - 1].el.classList.add('bt-gap-after');
-    return k;
+    return '';
   }
-  host.addEventListener('dragover', (e) => {
-    if (drag) {
-      nettoyerReperes();
-      dropCible = null;
-      const y = e.clientY;
-      if (!drag.niveau2) {
-        e.preventDefault();
-        dropCible = { mode: 'cat', k: poserEspace(drag.cibles, y) };
-      } else {
-        const dossier = drag.dossiers.find((c) => y >= c.top && y <= c.bottom);
-        const dansParent = drag.parentBounds && y >= drag.parentBounds[0] && y <= drag.parentBounds[1];
-        if (dossier) {
-          e.preventDefault(); dossier.el.classList.add('dropinto'); dropCible = { mode: 'into', catPath: dossier.path };
-        } else if (dansParent && drag.cibles.length) {
-          e.preventDefault();
-          dropCible = { mode: 'reorder', k: poserEspace(drag.cibles, y) };
-        }
+  const parentDe = (node) => { const p = cheminDe(node).split('.'); return p.length > 1 ? resoudre(p.slice(0, -1).join('.')) : null; };
+  const freres = (parent) => (parent ? parent.child : arbre);
+  const hauteur = (n) => (estConteneur(n) ? 1 + Math.max(0, ...n.child.map(hauteur)) : 0);
+  // peutAller : tous les noeuds peuvent-ils devenir enfants de `parent`
+  // (null = racine) ? Les categories restent a la racine, rien d'autre n'y va ;
+  // les stations radio ne quittent pas leur conteneur ; trois niveaux au plus.
+  function peutAller(nodes, parent) {
+    return nodes.every((n) => {
+      const actuel = parentDe(n);
+      if (actuel === parent) return true;            // simple changement d'ordre
+      if (!actuel || !parent) return false;
+      if (n.webradio || actuel.webradio) return false;
+      const chemin = cheminDe(parent), src = cheminDe(n);
+      if (chemin === src || chemin.startsWith(src + '.')) return false;
+      const parts = chemin.split('.');
+      for (let i = 1; i <= parts.length; i++) {
+        const a = resoudre(parts.slice(0, i).join('.'));
+        if (!a || a.webradio || a._rem) return false;
       }
-      return;
+      return parts.length + hauteur(n) <= NIVEAU_MAX_DOSSIER;
+    });
+  }
+  // cibleSous : ou tomberait la selection au point (x, y) ?
+  function cibleSous(x, y) {
+    const el = document.elementFromPoint(x, y);
+    const bloc = el && host.contains(el) && el.closest('.bt-node[data-dnd]');
+    if (!bloc) return null;
+    const node = resoudre(bloc.getAttribute('data-dnd'));
+    if (!node || glisse.nodes.some((n) => n === node)) return null;
+    const rangee = bloc.querySelector(':scope > .bt-row');
+    const r = rangee.getBoundingClientRect();
+    const f = Math.min(1, Math.max(0, (y - r.top) / r.height));
+    const dossier = estConteneur(node) && !node.webradio && peutAller(glisse.nodes, node);
+    const parent = parentDe(node);
+    const range = peutAller(glisse.nodes, parent);
+    if (dossier && (!range || (f > 0.25 && (f < 0.75 || node._open)))) return { node, mode: 'dans', bloc };
+    if (!range) return null;
+    return { node, mode: f < 0.5 ? 'avant' : 'apres', bloc };
+  }
+  function nettoyerReperes() {
+    host.querySelectorAll('.dropinto,.bt-avant,.bt-apres').forEach((n) => n.classList.remove('dropinto', 'bt-avant', 'bt-apres'));
+  }
+  function appliquer(cible) {
+    const nodes = glisse.nodes;
+    const parent = cible.mode === 'dans' ? cible.node : parentDe(cible.node);
+    const avant = nodes.map((n) => { const p = parentDe(n); return { n, p, i: freres(p).indexOf(n) }; });
+    for (const n of nodes) { const l = freres(parentDe(n)); l.splice(l.indexOf(n), 1); }
+    const liste = freres(parent);
+    const i = cible.mode === 'dans' ? liste.length : liste.indexOf(cible.node) + (cible.mode === 'apres' ? 1 : 0);
+    liste.splice(i, 0, ...nodes);
+    if (parent) parent._open = true;
+    // Rien a signaler ni a enregistrer si l'ordre n'a pas change.
+    if (avant.every((a) => parentDe(a.n) === a.p && freres(a.p).indexOf(a.n) === a.i)) return;
+    annulation = { avant, nb: nodes.length, nom: parent ? titre(parent) : '' };
+    if (opts.onChange) opts.onChange();
+  }
+  function annuler() {
+    const a = annulation; annulation = null;
+    if (!a) return;
+    for (const { n } of a.avant) { const l = freres(parentDe(n)); l.splice(l.indexOf(n), 1); }
+    for (const { n, p, i } of [...a.avant].sort((x, y) => x.i - y.i)) freres(p).splice(i, 0, n);
+    if (opts.onChange) opts.onChange();
+    render();
+  }
+  function finGlisser(deposer) {
+    const g = glisse; if (!g) return;
+    clearTimeout(g.minuterie); clearInterval(g.defilement);
+    window.removeEventListener('mousemove', surMouvement);
+    window.removeEventListener('mouseup', surLacher);
+    window.removeEventListener('keydown', surEchap, true);
+    if (g.fantome) g.fantome.remove();
+    nettoyerReperes();
+    if (g.parti) {
+      vientDeGlisser = true; setTimeout(() => { vientDeGlisser = false; }, 0);
+      if (deposer && g.cible) appliquer(g.cible);
     }
-    // Dépôt d'un fichier image sur une illustration de catégorie.
+    glisse = null;
+    if (g.parti) render();
+  }
+  function viser() {
+    if (!glisse || !glisse.parti) return;
+    nettoyerReperes();
+    const c = cibleSous(glisse.x, glisse.y);
+    glisse.cible = c;
+    if (c) c.bloc.classList.add(c.mode === 'dans' ? 'dropinto' : 'bt-' + c.mode);
+    // Un dossier ferme s'ouvre si l'on s'attarde dessus.
+    const survol = c && c.mode === 'dans' && !c.node._open ? c.node : null;
+    if (survol !== glisse.survol) {
+      clearTimeout(glisse.minuterie);
+      glisse.survol = survol;
+      if (survol) glisse.minuterie = setTimeout(() => { survol._open = true; render(); viser(); }, 700);
+    }
+  }
+  function surMouvement(e) {
+    if (!glisse) return;
+    if (!glisse.parti) {
+      if (Math.abs(e.clientX - glisse.x0) + Math.abs(e.clientY - glisse.y0) < 6) return;
+      glisse.parti = true;
+      glisse.fantome = document.createElement('div');
+      glisse.fantome.className = 'glisse-fantome';
+      glisse.fantome.textContent = glisse.nodes.length > 1
+        ? t('ihm_boite_glisse_n', { n: glisse.nodes.length }) : titre(glisse.nodes[0]);
+      (host.closest('.ihm-root') || document.body).appendChild(glisse.fantome);
+      render();
+      glisse.defilement = setInterval(() => {
+        const bord = 70, y = glisse.y;
+        const pas = y < bord ? -14 : y > window.innerHeight - bord ? 14 : 0;
+        if (pas) { window.scrollBy(0, pas); viser(); }
+      }, 30);
+    }
+    glisse.x = e.clientX; glisse.y = e.clientY;
+    glisse.fantome.style.left = (e.clientX + 14) + 'px';
+    glisse.fantome.style.top = (e.clientY + 10) + 'px';
+    viser();
+  }
+  const surLacher = () => finGlisser(true);
+  const surEchap = (e) => { if (e.key === 'Escape') { e.preventDefault(); finGlisser(false); } };
+  host.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || e.target.closest('input, button')) return;
+    const bloc = e.target.closest('.bt-row') && e.target.closest('.bt-node[data-dnd]');
+    const node = bloc && resoudre(bloc.getAttribute('data-dnd'));
+    if (!node) return;
+    e.preventDefault(); // ni selection de texte ni glisser natif de l'image
+    let nodes = choisis.has(node) ? [...choisis].filter((n) => cheminDe(n)) : [node];
+    // Ordre d'affichage, sans les noeuds deja emportes par leur dossier.
+    const chemins = nodes.map(cheminDe);
+    nodes = nodes.filter((n, i) => !chemins.some((c) => chemins[i].startsWith(c + '.')))
+      .sort((a, b) => cheminDe(a).localeCompare(cheminDe(b), undefined, { numeric: true }));
+    glisse = { nodes, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, parti: false, cible: null };
+    window.addEventListener('mousemove', surMouvement);
+    window.addEventListener('mouseup', surLacher);
+    window.addEventListener('keydown', surEchap, true);
+  });
+  // Selection : clic sur une histoire, ⌘/Ctrl-clic pour en ajouter, Maj-clic
+  // pour une plage. En capture, avant le repli des dossiers.
+  host.addEventListener('click', (e) => {
+    if (vientDeGlisser) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+    if (e.target.closest('[data-annuler-depl]')) { e.stopImmediatePropagation(); annuler(); return; }
+    if (e.target.closest('input, button')) { annulation = null; return; }
+    const bloc = e.target.closest('.bt-row') && e.target.closest('.bt-node[data-dnd]');
+    const node = bloc && resoudre(bloc.getAttribute('data-dnd'));
+    if (!node) return;
+    if (e.metaKey || e.ctrlKey) {
+      if (choisis.has(node)) choisis.delete(node); else choisis.add(node);
+      ancre = node;
+    } else if (e.shiftKey && ancre) {
+      const visibles = [...host.querySelectorAll('.bt-node[data-dnd]')].map((el) => resoudre(el.getAttribute('data-dnd')));
+      const i = visibles.indexOf(ancre), j = visibles.indexOf(node);
+      if (i >= 0 && j >= 0) visibles.slice(Math.min(i, j), Math.max(i, j) + 1).forEach((n) => choisis.add(n));
+    } else {
+      choisis.clear(); ancre = node;
+      if (estConteneur(node)) { render(); return; } // laisse le clic deplier
+      choisis.add(node);
+    }
+    e.stopImmediatePropagation();
+    render();
+  }, true);
+  // Dépôt d'un fichier image sur une illustration de catégorie.
+  host.addEventListener('dragover', (e) => {
     if (e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf('Files') > -1) {
       const ill = e.target.closest('.bt-ill.editable');
       host.querySelectorAll('.bt-ill.dropimg').forEach((n) => { if (n !== ill) n.classList.remove('dropimg'); });
@@ -546,22 +652,6 @@ export function creerVueArbre(opts) {
     }
   });
   host.addEventListener('drop', (e) => {
-    if (drag) {
-      e.preventDefault();
-      const c = dropCible, cs = drag.cibles;
-      if (c && c.mode === 'reorder') {
-        if (c.k < cs.length) { if (cs[c.k].path !== drag.path) deplacerSerie(drag.path, cs[c.k].path, false); }
-        else if (cs.length && cs[cs.length - 1].path !== drag.path) deplacerSerie(drag.path, cs[cs.length - 1].path, true);
-      } else if (c && c.mode === 'into') {
-        deposerDansDossier(drag.path, c.catPath);
-      } else if (c && c.mode === 'cat') {
-        if (c.k < cs.length) { if (+cs[c.k].path !== +drag.path) deplacerCategorie(+drag.path, +cs[c.k].path, false); }
-        else if (cs.length && +cs[cs.length - 1].path !== +drag.path) deplacerCategorie(+drag.path, +cs[cs.length - 1].path, true);
-      }
-      drag = null; dropCible = null; render();
-      return;
-    }
-    // Fichier image déposé sur une illustration de catégorie.
     const ill = e.target.closest('.bt-ill.editable[data-path]');
     if (ill && e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
       e.preventDefault();
@@ -570,63 +660,11 @@ export function creerVueArbre(opts) {
       if (f) appliquerImage(ill.getAttribute('data-path'), f);
     }
   });
-  host.addEventListener('dragend', () => {
-    drag = null; dropCible = null;
-    host.querySelectorAll('[draggable="true"]').forEach((n) => n.setAttribute('draggable', 'false'));
-    host.querySelectorAll('.dragging').forEach((n) => n.classList.remove('dragging'));
-    nettoyerReperes();
-  });
-
-  // ---- Déplacements dans l'arbre de travail ----
-  function deplacerCategorie(from, to, after) {
-    const item = arbre[from];
-    const rest = arbre.filter((_, i) => i !== from);
-    const t = to > from ? to - 1 : to;
-    rest.splice(t + (after ? 1 : 0), 0, item);
-    arbre = rest;
-    if (opts.onChange) opts.onChange();
-  }
-  function deplacerSerie(srcPath, destPath, after) {
-    const s = srcPath.split('.').map(Number);
-    const d = destPath.split('.').map(Number);
-    const p = resoudre(s.slice(0, -1).join('.')); if (!p) return; // destination = frere de la source
-    const si = s[s.length - 1];
-    let di = d[d.length - 1];
-    const node = p.child.splice(si, 1)[0];
-    if (si < di) di -= 1; // source avant cible : decale
-    p.child.splice(di + (after ? 1 : 0), 0, node);
-    if (opts.onChange) opts.onChange();
-  }
-  // destinationValide : un dossier peut-il recevoir le noeud deplace ?
-  function destinationValide(srcPath, parentPath, destPath) {
-    if (destPath === parentPath || destPath === srcPath || destPath.startsWith(srcPath + '.')) return false;
-    const parts = destPath.split('.');
-    let chemin = [];
-    for (const part of parts) { // ni radios, ni dossier a retirer
-      chemin.push(part);
-      const n = resoudre(chemin.join('.'));
-      if (!n || n.webradio || n._rem) return false;
-    }
-    const src = resoudre(srcPath);
-    const parentSource = resoudre(parentPath);
-    if (!src || src.webradio || (parentSource && parentSource.webradio)) return false;
-    const hauteur = (n) => (estConteneur(n) ? 1 + Math.max(0, ...n.child.map(hauteur)) : 0);
-    return parts.length + hauteur(src) <= NIVEAU_MAX_DOSSIER;
-  }
-  function deposerDansDossier(srcPath, destPath) {
-    const s = srcPath.split('.').map(Number);
-    const dest = resoudre(destPath); // resolu AVANT le retrait, qui decale les chemins
-    const p = resoudre(s.slice(0, -1).join('.'));
-    if (!dest || !p) return;
-    const node = p.child.splice(s[s.length - 1], 1)[0];
-    dest.child.push(node);
-    dest._open = true;
-    if (opts.onChange) opts.onChange();
-  }
+  host.addEventListener('dragstart', (e) => e.preventDefault());
 
   return {
     setUnNiveau(v) { unNiveau = !!v; },
-    charger(nodes, mac) { gen++; arbre = Array.isArray(nodes) ? nodes : []; macBoite = mac || ''; imagesEchec.clear(); render(); },
+    charger(nodes, mac) { gen++; finGlisser(false); choisis.clear(); annulation = null; arbre = Array.isArray(nodes) ? nodes : []; macBoite = mac || ''; imagesEchec.clear(); render(); },
     // setTailles : injecte la carte uuid -> octets (inventaire boite + ajouts) et re-rend.
     setTailles(map) { tailles = map || {}; render(); },
     // Panneau Radio : etat et action (le bouton vit hors de l'arbre).
@@ -636,7 +674,7 @@ export function creerVueArbre(opts) {
     majFavoris(set) { favSet = set instanceof Set ? set : new Set(set || []); render(); },
     // arbreActuel : arbre de travail courant (avec drapeaux d'edition), pour persistance.
     arbreActuel() { return arbre; },
-    vide() { gen++; arbre = []; render(); },
+    vide() { gen++; finGlisser(false); choisis.clear(); annulation = null; arbre = []; render(); },
     // compteurs : histoires sur la boite (a retirer comprises), a ajouter, a
     // retirer (cascade prise en compte).
     compteurs() {

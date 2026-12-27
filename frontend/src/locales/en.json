@@ -373,5 +373,8 @@
   "ihm_reduire_musique": "Music (96 kbit/s)",
   "ihm_reduire_gain": "Shrunk: {mo} MB saved.",
   "ihm_serie_confirmer": "Confirm: add {n} episodes",
-  "ihm_sync_non": "Don't sync"
+  "ihm_sync_non": "Don't sync",
+  "ihm_boite_glisse_n": "{n} items",
+  "ihm_boite_deplaces": "{n} item(s) moved to “{nom}”.",
+  "ihm_boite_racine": "the categories"
 }
