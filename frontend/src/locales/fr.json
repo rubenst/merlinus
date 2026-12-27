@@ -363,5 +363,9 @@
   "ihm_perso_rien": "Aucun fichier ne correspond.",
   "ihm_dossier_avec": "Nouveau dossier avec ces {n} fichiers",
   "ihm_dossier_sortir_menu": "Sortir du dossier",
-  "ihm_dossier_deplaces": "{n} fichier(s) rangé(s) dans « {nom} »."
+  "ihm_dossier_deplaces": "{n} fichier(s) rangé(s) dans « {nom} ».",
+  "ihm_doublon_deja": "« {titre} » est déjà là (dans « {nom} »). Aucune copie ajoutée.",
+  "ihm_doublon_deplacer": "Le mettre dans « {nom} »",
+  "ihm_doublon_titre": "« {titre} » porte le même titre qu'un fichier déjà dans « {nom} ». Les deux sont gardés.",
+  "ihm_doublon_retirer": "Retirer le nouveau"
 }

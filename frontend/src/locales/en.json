@@ -363,5 +363,9 @@
   "ihm_perso_rien": "No matching file.",
   "ihm_dossier_avec": "New folder with these {n} files",
   "ihm_dossier_sortir_menu": "Take out of folder",
-  "ihm_dossier_deplaces": "{n} file(s) moved to “{nom}”."
+  "ihm_dossier_deplaces": "{n} file(s) moved to “{nom}”.",
+  "ihm_doublon_deja": "“{titre}” is already there (in “{nom}”). No copy added.",
+  "ihm_doublon_deplacer": "Move it to “{nom}”",
+  "ihm_doublon_titre": "“{titre}” has the same title as a file already in “{nom}”. Both are kept.",
+  "ihm_doublon_retirer": "Remove the new one"
 }

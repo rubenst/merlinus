@@ -2149,12 +2149,14 @@ export async function monterIHM(app) {
   async function importerPerso(vers) {
     if (persoBusy) return;
     persoBusy = true; renderPerso(await safePerso()); // reflete l'etat desactive
+    let doublons = [];
     try {
       lecteurPerso.arreter(); // un re-import ecrit peut-etre le fichier en cours de lecture
       const groupe = vers; // importe dans un dossier : on y range
       const avant = new Set(persoListe.map((h) => h.uuid));
       const nouvelles = (await ImporterHistoirePerso()) || []; // selection multiple
-      if (groupe) for (const h of nouvelles) if (!avant.has(h.uuid)) await DefinirGroupePerso(h.uuid, groupe);
+      if (groupe) for (const h of nouvelles) if (!h.deja && !avant.has(h.uuid)) await DefinirGroupePerso(h.uuid, groupe);
+      doublons = nouvelles.filter((h) => h.deja || h.semblable);
     } catch (e) {
       persoBusy = false;
       await chargerPerso();
@@ -2163,6 +2165,42 @@ export async function monterIHM(app) {
     }
     persoBusy = false;
     await chargerPerso();
+    annoncerDoublons(doublons, vers);
+  }
+  // Fichiers deja presents : dire lesquels et ou, et proposer quoi faire.
+  function annoncerDoublons(liste, vers) {
+    const msg = q('#groupeMsg');
+    if (!msg || !liste || !liste.length) return;
+    msg.hidden = false; msg.textContent = ''; msg.classList.add('doublons');
+    const ou = (g) => g || t('ihm_dossier_racine');
+    const ligne = (texte, libelle, action) => {
+      const l = document.createElement('span');
+      l.textContent = texte + ' ';
+      if (libelle) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'lien'; b.textContent = libelle;
+        b.addEventListener('click', async () => { b.disabled = true; await action(); l.remove(); });
+        l.appendChild(b);
+      }
+      msg.appendChild(l);
+    };
+    for (const h of liste) {
+      const present = persoListe.find((u) => u.uuid === (h.deja ? h.uuid : h.semblable));
+      if (!present) continue;
+      if (h.deja) {
+        const deplacable = vers && (present.groupe || '') !== vers;
+        ligne(t('ihm_doublon_deja', { titre: present.titre, nom: ou(present.groupe) }),
+          deplacable ? t('ihm_doublon_deplacer', { nom: vers }) : '',
+          async () => { await deplacer([h.uuid], vers); await chargerPerso(); });
+      } else {
+        ligne(t('ihm_doublon_titre', { titre: h.titre, nom: ou(present.groupe) }), t('ihm_doublon_retirer'), async () => {
+          lecteurPerso.arreter();
+          try { await SupprimerHistoirePerso(h.uuid); } catch (e) { alert(msgErreur(e)); return; }
+          await chargerPerso();
+        });
+      }
+    }
+    if (msg.childElementCount) msg.scrollIntoView({ block: 'nearest' });
   }
   async function safePerso() { try { return (await ListerHistoiresPerso()) || []; } catch (_) { return []; } }
   async function supprimerPerso(h) {
@@ -2283,6 +2321,7 @@ export async function monterIHM(app) {
       await deplacer(persoListe.filter((h) => !avant.has(h.uuid)).map((h) => h.uuid), b.getAttribute('data-bloc'));
       await chargerPerso();
     }
+    annoncerDoublons(p && p.doublons, b && b.getAttribute('data-bloc'));
     if (p && p.erreur && !(p.importes > 0)) alert(t('ihm_perso_import_err') + '\n' + p.erreur);
   });
   // Retour visuel du survol d'un fichier, limite au bloc d'import (la zone de

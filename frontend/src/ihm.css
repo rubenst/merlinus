@@ -740,3 +740,4 @@
 .menu-ctx button:disabled{opacity:.4;cursor:default}
 .menu-ctx .ic{width:16px;height:16px}
 .arbre.mosaique .ep-card.perso .perso-tools{left:auto;right:4px;top:4px}
+.count-note.doublons:not([hidden]){display:flex;flex-direction:column;align-items:flex-start;gap:4px}

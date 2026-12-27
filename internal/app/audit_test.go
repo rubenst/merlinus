@@ -1,7 +1,10 @@
 package app
 
 import (
+	"bytes"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -90,5 +93,35 @@ func TestRepriseBoiteGardeLesAjouts(t *testing.T) {
 	}
 	if change, _ := a.reprendreBoite(mac, reel); change {
 		t.Fatal("boite inchangee vue comme modifiee")
+	}
+}
+
+// Reimporter le meme fichier ne touche pas au classement ; un autre fichier de
+// meme titre est signale.
+func TestImportSignaleLesDoublons(t *testing.T) {
+	boiteVierge(t, "02:00:00:00:aa:09")
+	a := NewApp()
+	dossier := t.TempDir()
+	poser := func(nom string, octet byte) string {
+		c := filepath.Join(dossier, nom)
+		if err := os.WriteFile(c, bytes.Repeat([]byte{octet}, 2048), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	a.ecrirePerso(nil) // les autres tests partagent le registre
+	premier, err := a.importerChemin(poser("Chanson d'été.mp3", 1))
+	if err != nil || premier.Deja || premier.Semblable != "" {
+		t.Fatalf("premier import : %+v %v", premier, err)
+	}
+	a.RenommerHistoirePerso(premier.UUID, "Mon titre")
+	a.DefinirGroupePerso(premier.UUID, "Disney")
+	encore, err := a.importerChemin(poser("autre nom.mp3", 1))
+	if err != nil || !encore.Deja || encore.Titre != "Mon titre" || encore.Groupe != "Disney" || len(a.lirePerso()) != 1 {
+		t.Fatalf("meme fichier : %+v %v", encore, err)
+	}
+	proche, err := a.importerChemin(poser("mon titre (1).mp3", 2))
+	if err != nil || proche.Deja || proche.Semblable != premier.UUID || len(a.lirePerso()) != 2 {
+		t.Fatalf("meme titre : %+v %v", proche, err)
 	}
 }

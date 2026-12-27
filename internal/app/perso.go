@@ -3,9 +3,12 @@ package app
 import (
 	"encoding/base64"
 	"encoding/json"
+	"golang.org/x/text/unicode/norm"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/louis49/merlinus/internal/library"
 	"github.com/louis49/merlinus/internal/store"
@@ -30,6 +33,26 @@ type HistoirePerso struct {
 	// Referencee : l'histoire est presente dans l'arbre de travail d'une boite
 	// (calcule, non persiste). Quand vrai, la suppression est interdite.
 	Referencee bool `json:"referencee"`
+	// Deja et Semblable ne valent que pour le retour d'un import : le meme
+	// fichier etait deja la (rien n'a ete ecrit), ou un autre fichier porte le
+	// meme titre (uuid de celui-ci).
+	Deja      bool   `json:"deja,omitempty"`
+	Semblable string `json:"semblable,omitempty"`
+}
+
+var reCopie = regexp.MustCompile(`( \(\d+\)| copie( \d+)?| copy( \d+)?)+$`)
+
+// cleTitre rapproche deux titres malgre la casse, les accents, la ponctuation et
+// les suffixes de copie ("(1)", "copie").
+func cleTitre(titre string) string {
+	s := reCopie.ReplaceAllString(strings.ToLower(strings.TrimSpace(titre)), "")
+	var b strings.Builder
+	for _, r := range norm.NFD.String(s) {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
 
 // persoReferencees collecte les uuids d'histoires presentes sur une boite (arbre
@@ -132,6 +155,16 @@ func (a *App) ImporterHistoirePerso() ([]HistoirePerso, error) {
 // bibliotheque et le registre perso. Dedup par uuid (meme contenu) : met a jour
 // l'entree existante en conservant sa date. Partage par le dialogue et le drop.
 func (a *App) importerChemin(chemin string) (HistoirePerso, error) {
+	// Meme fichier deja la et son audio intact : on ne touche a rien, pour
+	// garder le titre, l'illustration et le dossier choisis par l'utilisateur.
+	if uuid, err := library.UUIDAudioLocal(chemin); err == nil {
+		for _, h := range a.lirePerso() {
+			if h.UUID == uuid && library.ExtensionAudio(uuid) != "" {
+				h.Img, h.Deja = imgDataURL(uuid), true
+				return h, nil
+			}
+		}
+	}
 	imp, err := library.ImporterAudioLocal(chemin)
 	if err != nil {
 		return HistoirePerso{}, err
@@ -148,12 +181,21 @@ func (a *App) importerChemin(chemin string) (HistoirePerso, error) {
 			break
 		}
 	}
+	semblable := ""
 	if !remplace {
+		if cle := cleTitre(h.Titre); cle != "" {
+			for _, autre := range l {
+				if cleTitre(autre.Titre) == cle {
+					semblable = autre.UUID
+					break
+				}
+			}
+		}
 		l = append(l, h)
 	}
 	a.ecrirePerso(l)
 	a.muPerso.Unlock()
-	h.Img = imgDataURL(h.UUID)
+	h.Img, h.Semblable = imgDataURL(h.UUID), semblable
 	return h, nil
 }
 
@@ -172,17 +214,23 @@ func extAudioPerso(chemin string) bool {
 func (a *App) onFileDrop(x, y int, chemins []string) {
 	n := 0
 	var dernErr string
+	doublons := []HistoirePerso{}
 	for _, c := range chemins {
 		if !extAudioPerso(c) {
 			continue
 		}
-		if _, err := a.importerChemin(c); err != nil {
+		h, err := a.importerChemin(c)
+		if err != nil {
 			dernErr = err.Error()
 			continue
 		}
+		if h.Deja || h.Semblable != "" {
+			h.Img = ""
+			doublons = append(doublons, h)
+		}
 		n++
 	}
-	wailsruntime.EventsEmit(a.ctx, "perso:depose", map[string]any{"importes": n, "erreur": dernErr, "x": x, "y": y})
+	wailsruntime.EventsEmit(a.ctx, "perso:depose", map[string]any{"importes": n, "erreur": dernErr, "x": x, "y": y, "doublons": doublons})
 }
 
 // RenommerHistoirePerso change le titre d'une histoire perso. Titre vide ignore.

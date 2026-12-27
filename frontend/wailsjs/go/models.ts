@@ -198,6 +198,8 @@ export namespace app {
 	    duree: number;
 	    img?: string;
 	    referencee: boolean;
+	    deja?: boolean;
+	    semblable?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new HistoirePerso(source);
@@ -215,6 +217,8 @@ export namespace app {
 	        this.duree = source["duree"];
 	        this.img = source["img"];
 	        this.referencee = source["referencee"];
+	        this.deja = source["deja"];
+	        this.semblable = source["semblable"];
 	    }
 	}
 	export class MiseAJour {

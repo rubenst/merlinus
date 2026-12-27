@@ -34,8 +34,7 @@ func ImporterAudioLocal(chemin string) (ImportPerso, error) {
 	if len(data) < 1024 {
 		return ImportPerso{}, fmt.Errorf("fichier audio vide ou tronque (%d octets)", len(data))
 	}
-	somme := sha256.Sum256(data)
-	uuid := itunes.UUIDDeterministe("perso:" + fmt.Sprintf("%x", somme))
+	uuid := uuidPerso(data)
 
 	// sniff par extension du chemin (ct vide) : mp3 passe-plat, m4a -> aac.
 	ext, media, err := normaliserAudio(chemin, "", data)
@@ -61,6 +60,20 @@ func ImporterAudioLocal(chemin string) (ImportPerso, error) {
 	}
 	taille, _ := store.Size(CheminAudio(uuid, ext))
 	return ImportPerso{UUID: uuid, Ext: ext, Titre: strings.TrimSpace(titre), CoverPresente: coverPresente, Taille: taille}, nil
+}
+
+func uuidPerso(data []byte) string {
+	return itunes.UUIDDeterministe("perso:" + fmt.Sprintf("%x", sha256.Sum256(data)))
+}
+
+// UUIDAudioLocal donne l'uuid qu'aurait ce fichier s'il etait importe, sans
+// rien ecrire : sert a reperer un fichier deja present.
+func UUIDAudioLocal(chemin string) (string, error) {
+	data, err := os.ReadFile(chemin)
+	if err != nil {
+		return "", err
+	}
+	return uuidPerso(data), nil
 }
 
 // SupprimerMedia retire de la bibliotheque l'audio (mp3/aac) et l'illustration
