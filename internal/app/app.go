@@ -1038,6 +1038,15 @@ func (a *App) publierEditions(c *device.Client, mac string) error {
 
 	// Arbre a publier : editions de l'arbre de travail (LOCAL-FIRST, source de
 	// verite ; absentes -> republication a l'identique) et garde-fous.
+	// La boite a change ailleurs : publier notre ancienne vue effacerait ce
+	// classement. On la reprend et on laisse l'utilisateur verifier.
+	if change, err := a.reprendreBoite(mac, reel); err != nil {
+		return err
+	} else if change {
+		a.cacherImagesArbre(c, reel, mac)
+		a.emit(evtBoiteRelue, mac)
+		return errIHM("err_boite_modifiee")
+	}
 	travailJSON, _ := store.Load(ficTravail(mac))
 	memoriserEffacement(mac, reel) // avant que le cache ne soit remplace
 	demandes := retraitsDemandes(travailJSON)

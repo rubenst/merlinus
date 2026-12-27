@@ -336,5 +336,12 @@
   "ihm_groupe_nouvelle_cat": "Nouvelle catégorie « {nom} »",
   "ihm_niveaux_un": "À un niveau",
   "ihm_niveaux_deux": "À deux niveaux",
-  "ihm_niveaux_synchro": "Classement modifié. Synchronise pour l'appliquer à la boîte."
+  "ihm_niveaux_synchro": "Classement modifié. Synchronise pour l'appliquer à la boîte.",
+  "ihm_dossier_nouveau": "Ranger dans un dossier",
+  "ihm_dossier_ranger": "Ranger",
+  "ihm_dossier_annuler": "Annuler",
+  "ihm_dossier_retour": "Retour",
+  "ihm_dossier_coches": "Clique sur les fichiers à ranger : {n}",
+  "ihm_dossier_nb": "Fichiers : {n}",
+  "err_boite_modifiee": "La boîte a été modifiée par une autre application. Rien n'a été envoyé : l'arbre vient d'être relu, vérifie-le puis synchronise."
 }

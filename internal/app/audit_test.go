@@ -1,11 +1,13 @@
 package app
 
 import (
+	"maps"
 	"slices"
 	"testing"
 
 	"github.com/louis49/merlinus/internal/library"
 	"github.com/louis49/merlinus/internal/playlist"
+	"github.com/louis49/merlinus/internal/store"
 )
 
 // Effacee par l'application officielle puis synchro sans recuperer : l'audio doit
@@ -21,6 +23,13 @@ func TestMenageGardeLeRecuperable(t *testing.T) {
 		{UUID: pCat, Title: "Cat", Children: []*playlist.Node{{UUID: "b0000000-0000-4000-8000-000000000001", Title: "Officiel"}}},
 		{UUID: pFav, Title: "Merlin_favorite", Favorite: 1, Children: []*playlist.Node{}},
 	})
+	if err := a.publierEditions(b.connecter(), mac); err == nil {
+		t.Fatal("boite modifiee ailleurs : le premier envoi doit etre refuse")
+	}
+	arbre, err := a.ArbreBoite(mac)
+	if err != nil || len(arbre) == 0 || arbre[0].Children[0].Title != "Officiel" {
+		t.Fatalf("arbre de la boite non repris : %v", err)
+	}
 	if err := a.publierEditions(b.connecter(), mac); err != nil {
 		t.Fatal(err)
 	}
@@ -55,5 +64,31 @@ func TestSerieAplatieResteSuivie(t *testing.T) {
 	e := a.avecDossiersAplatis(mac, EtatsUUID{SurBoite: []string{"h1"}})
 	if !slices.Contains(e.SurBoite, "serie") || slices.Contains(e.SurBoite, "vide") {
 		t.Fatalf("series suivies : %v", e.SurBoite)
+	}
+}
+
+// Reorganisee par une autre application : son rangement est repris, l'ajout en
+// attente est garde.
+func TestRepriseBoiteGardeLesAjouts(t *testing.T) {
+	mac := boiteVierge(t, "02:00:00:00:aa:04")
+	a := NewApp()
+	if err := store.Save(ficArbre(mac), []byte(`[{"uuid":"c","title":"Cat","child":[{"uuid":"h1","title":"Un"}]}]`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Save(ficTravail(mac), []byte(`[{"uuid":"c","title":"Cat","child":[{"uuid":"h1","title":"Un"},{"uuid":"s","title":"Serie","_new":true,"child":[{"uuid":"n","title":"Neuf","_new":true}]}]}]`)); err != nil {
+		t.Fatal(err)
+	}
+	reel := []*playlist.Node{{UUID: "c", Title: "Cat", Children: []*playlist.Node{
+		{UUID: "d", Title: "Dossier iPhone", Children: []*playlist.Node{{UUID: "h1", Title: "Un"}}}}}}
+	change, err := a.reprendreBoite(mac, reel)
+	if err != nil || !change {
+		t.Fatalf("changement non vu (%v)", err)
+	}
+	got := places(lireArbreNoeuds(ficTravail(mac)), "", map[string]string{})
+	if !maps.Equal(got, map[string]string{"c": "", "d": "c", "h1": "d", "s": "c", "n": "s"}) {
+		t.Fatalf("travail : %v", got)
+	}
+	if change, _ := a.reprendreBoite(mac, reel); change {
+		t.Fatal("boite inchangee vue comme modifiee")
 	}
 }

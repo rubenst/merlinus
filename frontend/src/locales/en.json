@@ -336,5 +336,12 @@
   "ihm_groupe_nouvelle_cat": "New category “{nom}”",
   "ihm_niveaux_un": "One level",
   "ihm_niveaux_deux": "Two levels",
-  "ihm_niveaux_synchro": "Layout changed. Sync to apply it to the box."
+  "ihm_niveaux_synchro": "Layout changed. Sync to apply it to the box.",
+  "ihm_dossier_nouveau": "Put in a folder",
+  "ihm_dossier_ranger": "Move",
+  "ihm_dossier_annuler": "Cancel",
+  "ihm_dossier_retour": "Back",
+  "ihm_dossier_coches": "Click the files to move: {n}",
+  "ihm_dossier_nb": "Files: {n}",
+  "err_boite_modifiee": "The box was changed by another app. Nothing was sent: the tree has just been reread, check it and sync."
 }

@@ -1619,7 +1619,7 @@ export async function monterIHM(app) {
     const fav = estFavori(h.uuid) ? '<span class="ep-fav" title="' + escAttr(t('ihm_fav_titre')) + '">♥</span>' : '';
     const duree = h.duree ? '<span class="ep-duree">' + fmtTemps(h.duree) + '</span>' : '';
     const meta = esc((h.ext || '').toUpperCase() + (h.taille ? ' · ' + fmtOctets(h.taille) : ''));
-    return '<article class="ep-card perso' + (actif ? ' joue' : '') + '" data-uuid="' + escAttr(h.uuid) + '">'
+    return '<article class="ep-card perso' + (actif ? ' joue' : '') + (selection && selection.has(h.uuid) ? ' coche' : '') + '" data-uuid="' + escAttr(h.uuid) + '">'
       + '<div class="ep-vis-wrap"><div class="ep-vis"' + fond + '>' + vis + fav + duree + '</div>' + lecteurPerso.bouton(h.uuid, true) + '</div>'
       + '<div class="perso-tools">'
         + '<button class="perso-tool" data-act="renom" title="' + t('ihm_perso_renommer') + '" aria-label="' + t('ihm_perso_renommer') + '">' + icone('pencil') + '</button>'
@@ -1637,33 +1637,69 @@ export async function monterIHM(app) {
   const dansGroupe = (h, g) => g === null || (g === '' ? !h.groupe : h.groupe === g || (h.groupe || '').startsWith(g + ' / '));
   const triés = (l) => [...new Set(l)].sort((a, b) => a.localeCompare(b));
   const groupesPerso = () => triés(persoListe.map((h) => h.groupe).filter(Boolean));
-  function barreGroupes() {
-    const noms = groupesPerso();
-    if (!noms.length) return '';
-    const bouton = (val, texte, presse) => '<button data-groupe="' + escAttr(val === null ? '*' : '=' + val) + '" aria-pressed="' + presse + '">' + texte + '</button>';
-    const haut = niveaux(groupeActif)[0];
-    const sous = haut ? noms.filter((n) => n.startsWith(haut + ' / ')) : [];
-    return '<div class="filtres"><div class="seg">' + bouton(null, t('ihm_filtre_tous'), groupeActif === null)
-      + triés(noms.map((n) => niveaux(n)[0])).map((n) => bouton(n, esc(n), n === haut)).join('')
-      + (persoListe.some((h) => !h.groupe) ? bouton('', t('ihm_groupe_aucun'), groupeActif === '') : '') + '</div>'
-      + (sous.length ? '<div class="seg">' + bouton(haut, t('ihm_filtre_tous'), groupeActif === haut)
-        + sous.map((n) => bouton(n, esc(niveaux(n)[1]), n === groupeActif)).join('') + '</div>' : '')
-      + (groupeActif ? '<button class="opt-btn groupe-add" type="button" data-groupe-boite>' + icone('folder-plus') + ' ' + t('ihm_groupe_boite') + '</button>' : '')
-      + '</div><p class="count-note" id="groupeMsg" hidden></p>';
+  // Dossiers = groupes. groupeActif : null = racine, "A" ou "A / B" = ouvert.
+  let selection = null; // mode rangement : uuids coches
+  let cible = '';       // dossier propose pour la selection
+  function barreDossiers() {
+    const parts = niveaux(groupeActif);
+    const fil = parts.length
+      ? '<button type="button" class="opt-btn" data-groupe="' + escAttr(parts.length > 1 ? '=' + parts[0] : '*') + '">← ' + t('ihm_dossier_retour') + '</button>'
+        + '<b class="fil">' + icone('folder') + ' ' + parts.map(esc).join(' / ') + '</b>'
+        + '<button type="button" class="opt-btn" data-groupe-boite>' + t('ihm_groupe_boite') + '</button>'
+      : '';
+    const outils = selection
+      ? '<span class="fil">' + t('ihm_dossier_coches', { n: selection.size }) + '</span>'
+        + '<input class="perso-rename" id="dossierCible" type="text" maxlength="83" list="dossiersListe" value="' + escAttr(cible) + '" placeholder="' + escAttr(t('ihm_groupe_ph')) + '">'
+        + '<datalist id="dossiersListe">' + groupesPerso().map((n) => '<option value="' + escAttr(n) + '"></option>').join('') + '</datalist>'
+        + '<button type="button" class="opt-btn" data-sel="ok">' + t('ihm_dossier_ranger') + '</button>'
+        + '<button type="button" class="opt-btn" data-sel="fin">' + t('ihm_dossier_annuler') + '</button>'
+      : (persoListe.length ? '<button type="button" class="opt-btn" data-sel="debut">' + icone('folder-plus') + ' ' + t('ihm_dossier_nouveau') + '</button>' : '');
+    return '<div class="dossiers-barre">' + fil + outils + '</div><p class="count-note" id="groupeMsg" hidden></p>';
+  }
+  function cartesDossiers() {
+    const prof = niveaux(groupeActif).length;
+    if (prof > 1) return '';
+    const noms = triés(groupesPerso().filter((g) => !prof || g.startsWith(groupeActif + ' / '))
+      .map((g) => niveaux(g).slice(0, prof + 1).join(' / ')));
+    return noms.map((g) => '<button type="button" class="dossier-carte" data-groupe="' + escAttr('=' + g) + '">' + icone('folder')
+      + '<b>' + esc(niveaux(g)[prof]) + '</b><small>' + t('ihm_dossier_nb', { n: persoListe.filter((h) => dansGroupe(h, g)).length }) + '</small></button>').join('');
+  }
+  async function rangerSelection() {
+    const val = (cible || '').trim();
+    for (const u of selection) { try { await DefinirGroupePerso(u, val); } catch (_) {} }
+    selection = null; cible = ''; groupeActif = null;
+    await chargerPerso();
   }
   function renderPerso(liste) {
     const wrap = q('#persoWrap'); if (!wrap) return;
     persoListe = liste;
     if (groupeActif !== null && !persoListe.some((h) => dansGroupe(h, groupeActif))) groupeActif = null;
-    const visibles = persoListe.filter((h) => dansGroupe(h, groupeActif));
+    // En rangement, tous les fichiers sont proposes.
+    const visibles = selection ? persoListe : persoListe.filter((h) => (h.groupe || null) === groupeActif);
     const imp = '<button class="dropzone" id="importBtn"' + (persoBusy ? ' disabled' : '') + '><span class="di">＋</span><span>'
       + t('ihm_perso_import') + '</span><small>' + t('ihm_perso_import_sub') + '</small></button>';
-    wrap.innerHTML = barreGroupes() + '<div class="perso-grille">' + imp + visibles.map(cartePerso).join('') + '</div>';
+    wrap.innerHTML = barreDossiers() + '<div class="perso-grille">' + imp + (selection ? '' : cartesDossiers()) + visibles.map(cartePerso).join('') + '</div>';
     const ib = wrap.querySelector('#importBtn');
     if (ib) { ib.addEventListener('click', importerPerso); brancherFeedbackDrop(ib); }
     if (!wrap.dataset.delegue) { // un seul jeu d'ecouteurs : les cartes sont re-rendues
       wrap.dataset.delegue = '1';
+      wrap.addEventListener('input', (ev) => { if (ev.target.id === 'dossierCible') cible = ev.target.value; });
       wrap.addEventListener('click', (ev) => {
+        const sel = ev.target.closest('[data-sel]');
+        if (sel) {
+          const v = sel.getAttribute('data-sel');
+          if (v === 'ok') { if (selection.size && cible.trim()) rangerSelection(); else q('#dossierCible').focus(); return; }
+          selection = v === 'debut' ? new Set() : null; cible = v === 'debut' && groupeActif ? groupeActif : '';
+          renderPerso(persoListe);
+          return;
+        }
+        const coche = selection && ev.target.closest('.ep-card');
+        if (coche) {
+          const u = coche.getAttribute('data-uuid');
+          if (!selection.delete(u)) selection.add(u);
+          renderPerso(persoListe);
+          return;
+        }
         const gb = ev.target.closest('[data-groupe-boite]');
         if (gb) { ajouterGroupeArbre(groupeActif, gb); return; }
         const g = ev.target.closest('[data-groupe]');
@@ -1691,7 +1727,10 @@ export async function monterIHM(app) {
         const bar = ev.target.closest('.track-bar');
         if (bar) lecteurPerso.chercher(bar, ev.clientX);
       });
-      wrap.addEventListener('keydown', (ev) => lecteurPerso.clavier(ev));
+      wrap.addEventListener('keydown', (ev) => {
+        if (ev.target.id === 'dossierCible' && ev.key === 'Enter') { ev.preventDefault(); q('[data-sel="ok"]').click(); return; }
+        lecteurPerso.clavier(ev);
+      });
     }
   }
   // Renommage inline : le titre devient un champ, valide sur Entree / perte de focus.
@@ -1858,6 +1897,13 @@ export async function monterIHM(app) {
   }
   // Fichiers laches sur la zone perso (drop natif Wails) : le backend a importe,
   // on rafraichit la liste ; on signale seulement un echec total.
+  // La boite a ete reorganisee par une autre application : on affiche son arbre.
+  EventsOn('boite:relue', async () => {
+    arbreMac = null; // la vue en memoire ne doit plus ecraser le travail
+    await chargerArbre(true);
+    await rafraichirEtats();
+    majEtatBoutons();
+  });
   EventsOn('perso:depose', (p) => {
     chargerPerso();
     if (p && p.erreur && !(p.importes > 0)) alert(t('ihm_perso_import_err') + '\n' + p.erreur);

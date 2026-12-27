@@ -295,6 +295,9 @@ func lireIgnores(mac string) map[string]bool {
 func (a *App) DetecterEffacement(mac string) []string {
 	out := []string{}
 	_ = a.sonderBoite(mac, func(c *device.Client) error {
+		if err := a.relireBoite(c, mac); err != nil {
+			return err
+		}
 		l, err := a.histoiresEffacees(c, mac)
 		if err == nil {
 			out = l
