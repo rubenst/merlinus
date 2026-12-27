@@ -31,9 +31,26 @@ const (
 	pays         = "FR"
 )
 
-type Client struct{ HTTP *http.Client }
+type Client struct {
+	HTTP *http.Client
+	Pays string // boutique iTunes ("FR" par defaut)
+}
 
 func New() *Client { return &Client{HTTP: &http.Client{Timeout: 25 * time.Second}} }
+
+func (c *Client) pays() string {
+	if c.Pays == "" {
+		return pays
+	}
+	return c.Pays
+}
+
+func (c *Client) langue() string {
+	if c.pays() == "ES" {
+		return "es_es"
+	}
+	return "fr_fr"
+}
 
 // Podcast est une emission. Sert de "serie" a l'affichage.
 type Podcast struct {
@@ -88,7 +105,7 @@ func (c *Client) get(u string, out any) error {
 // Chart renvoie le classement des meilleurs podcasts enfants (jusqu'a 200).
 func (c *Client) Chart() ([]Podcast, error) {
 	u := fmt.Sprintf("https://itunes.apple.com/%s/rss/toppodcasts/genre=%s/limit=200/json",
-		strings.ToLower(pays), genreEnfants)
+		strings.ToLower(c.pays()), genreEnfants)
 	var d struct {
 		Feed struct {
 			Entry []struct {
@@ -153,7 +170,7 @@ func (c *Client) lookupFeeds(ids []string) map[string]feedInfo {
 				Count int    `json:"trackCount"`
 			} `json:"results"`
 		}
-		u := "https://itunes.apple.com/lookup?id=" + strings.Join(ids[i:fin], ",") + "&country=" + pays
+		u := "https://itunes.apple.com/lookup?id=" + strings.Join(ids[i:fin], ",") + "&country=" + c.pays()
 		if err := c.get(u, &d); err != nil {
 			continue
 		}
@@ -169,8 +186,8 @@ func (c *Client) lookupFeeds(ids []string) map[string]feedInfo {
 // Search cherche des podcasts, restreint aux emissions enfants et non explicites.
 func (c *Client) Search(term string) ([]Podcast, error) {
 	q := url.Values{
-		"media": {"podcast"}, "country": {pays}, "limit": {"100"},
-		"term": {term}, "lang": {"fr_fr"},
+		"media": {"podcast"}, "country": {c.pays()}, "limit": {"100"},
+		"term": {term}, "lang": {c.langue()},
 	}
 	var d struct {
 		Results []struct {
@@ -231,8 +248,8 @@ func (c *Client) RechercheParEpisode(term string) ([]Podcast, error) {
 		return []Podcast{}, nil
 	}
 	q := url.Values{
-		"media": {"podcast"}, "entity": {"podcastEpisode"}, "country": {pays},
-		"limit": {"100"}, "term": {term}, "lang": {"fr_fr"},
+		"media": {"podcast"}, "entity": {"podcastEpisode"}, "country": {c.pays()},
+		"limit": {"100"}, "term": {term}, "lang": {c.langue()},
 	}
 	var d struct {
 		Results []struct {
@@ -290,7 +307,7 @@ func (c *Client) feedURL(id string) (string, error) {
 			Feed string `json:"feedUrl"`
 		} `json:"results"`
 	}
-	if err := c.get("https://itunes.apple.com/lookup?id="+url.QueryEscape(id)+"&country="+pays, &d); err != nil {
+	if err := c.get("https://itunes.apple.com/lookup?id="+url.QueryEscape(id)+"&country="+c.pays(), &d); err != nil {
 		return "", err
 	}
 	if len(d.Results) == 0 || d.Results[0].Feed == "" {

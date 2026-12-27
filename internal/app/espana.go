@@ -1,0 +1,100 @@
+package app
+
+// Source "espana" : les emissions enfants de RTVE (collection "Para peques en
+// casa", lues par leur flux podcast public) puis les podcasts enfants de la
+// boutique iTunes espagnole.
+
+import (
+	"strings"
+
+	"github.com/louis49/merlinus/internal/itunes"
+)
+
+const (
+	sourceEspana = "espana"
+	prefixeRTVE  = "rtve-"
+)
+
+// fluxRTVE est une variable : les tests la redirigent.
+var fluxRTVE = func(programme string) string {
+	return "https://api.rtve.es/api/adapter/programas/" + programme + "/audios.rss"
+}
+
+var programmesRTVE = []struct{ id, titre, image string }{
+	{"1000883", "Sapiensantes", "https://img.rtve.es/imagenes/sapiensantes/01797268116053.png"},
+	{"50172", "La estación azul de los niños", "https://img.rtve.es/imagenes/la-estacion-azul-de-los-ninos-lean/01788246442558.jpg"},
+	{"1915", "Contando cuentos en Radio 5", "https://img.rtve.es/imagenes/contando-cuentos-en-radio-5/1624261464475.jpg"},
+	{"70310", "La pequeteca", "https://img.rtve.es/imagenes/la-pequeteca/1681306320515.jpg"},
+	{"175794", "Menudo planazo en Radio 5", "https://img.rtve.es/imagenes/menudo-planazo-en-radio-5/1693995932611.jpg"},
+	{"1000886", "El profesor Melorock", "https://img.rtve.es/imagenes/el-profesor-melorock/01798015618049.jpg"},
+	{"119930", "El árbol de la música", "https://img.rtve.es/imagenes/el-arbol-de-la-musica/01759829158045.jpg"},
+	{"111771", "Crescendo", "https://img.rtve.es/imagenes/crescendo/1634634815202.jpg"},
+	{"178070", "¿Y si...?", "https://img.rtve.es/imagenes/y-si/01727165207561.jpg"},
+}
+
+// seriesRTVE renvoie les emissions dont le titre contient le terme (toutes si
+// le terme est vide).
+func seriesRTVE(terme string) []itunes.Podcast {
+	terme = sansAccentsES(terme)
+	out := []itunes.Podcast{}
+	for _, p := range programmesRTVE {
+		if !strings.Contains(sansAccentsES(p.titre), terme) {
+			continue
+		}
+		out = append(out, itunes.Podcast{
+			ID: prefixeRTVE + p.id, UUID: itunes.UUIDDeterministe("rtve:programa:" + p.id),
+			Title: p.titre, Artist: "RTVE", Image: p.image,
+		})
+	}
+	return out
+}
+
+func sansAccentsES(s string) string {
+	return strings.NewReplacer("á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u", "ü", "u").
+		Replace(strings.ToLower(strings.TrimSpace(s)))
+}
+
+// listeEspana : RTVE d'abord, puis le classement iTunes Espagne. Si iTunes est
+// injoignable, les emissions RTVE restent affichees.
+func (a *App) listeEspana() ([]itunes.Podcast, error) {
+	out := seriesRTVE("")
+	classement, err := a.es.Chart()
+	if err != nil {
+		return out, nil
+	}
+	if len(classement) > 60 {
+		classement = classement[:60]
+	}
+	return append(out, classement...), nil
+}
+
+func (a *App) rechercheEspana(terme string) ([]itunes.Podcast, error) {
+	out := seriesRTVE(terme)
+	series, err := a.es.Search(terme)
+	if err != nil {
+		if len(out) > 0 {
+			return out, nil
+		}
+		return nil, err
+	}
+	deja := map[string]bool{}
+	for _, p := range series {
+		deja[p.ID] = true
+	}
+	if parEpisode, err := a.es.RechercheParEpisode(terme); err == nil {
+		for _, p := range parEpisode {
+			if !deja[p.ID] {
+				deja[p.ID] = true
+				series = append(series, p)
+			}
+		}
+	}
+	return append(out, series...), nil
+}
+
+func (a *App) feedEspana(id string) (itunes.Feed, error) {
+	if programme, ok := strings.CutPrefix(id, prefixeRTVE); ok {
+		return itunes.ParseFeedComplet(a.es.HTTP, fluxRTVE(programme))
+	}
+	return a.es.Feed(id)
+}

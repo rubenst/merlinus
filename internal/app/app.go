@@ -103,6 +103,7 @@ type App struct {
 	ctx context.Context
 
 	it *itunes.Client
+	es *itunes.Client // boutique espagnole (source "espana")
 	rf *radiofrance.Client
 
 	mu          sync.Mutex
@@ -139,6 +140,7 @@ func NewApp() *App {
 	rf.Reg = registreRF()
 	return &App{
 		it:      itunes.New(),
+		es:      &itunes.Client{HTTP: itunes.New().HTTP, Pays: "ES"},
 		rf:      rf,
 		sonde:   joignabilite{origine: "sonde"},
 		version: versionDev,
@@ -753,6 +755,8 @@ func (a *App) uuidsCatalogue(src, id string) ([]string, error) {
 		if feed.Episodes, err = a.rf.EpisodesArrierePlan(id); err == nil {
 			feed.Episodes = a.rattacherRF(id, feed.Episodes)
 		}
+	} else if src == sourceEspana {
+		feed, err = a.feedEspana(id)
 	} else {
 		feed, err = a.it.Feed(id)
 	}
@@ -1912,6 +1916,9 @@ func (a *App) CatalogueInitial(source string) (_ []itunes.Podcast, err error) {
 	if source == "radiofrance" {
 		return a.rf.List()
 	}
+	if source == sourceEspana {
+		return a.listeEspana()
+	}
 	list, err := a.it.Chart()
 	if err != nil {
 		return nil, err
@@ -1936,6 +1943,9 @@ func (a *App) RechercheCatalogue(source, terme string) (_ []itunes.Podcast, err 
 	defer func() { journaliserCatalogue("recherche", source, terme, err); err = erreurCatalogue(err) }()
 	if source == "radiofrance" {
 		return a.rf.Search(terme)
+	}
+	if source == sourceEspana {
+		return a.rechercheEspana(terme)
 	}
 	series, err := a.it.Search(terme)
 	if err != nil {
@@ -1972,6 +1982,9 @@ func (a *App) EpisodesSerie(source, id string) (_ itunes.Feed, err error) {
 			f.Episodes = a.rattacherRF(id, f.Episodes)
 		}
 		return f, err
+	}
+	if source == sourceEspana {
+		return a.feedEspana(id)
 	}
 	return a.it.Feed(id)
 }

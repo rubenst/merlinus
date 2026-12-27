@@ -58,7 +58,7 @@ function construireBoite(m) {
 function grad(a, b) { return 'linear-gradient(140deg,' + a + ',' + b + ')'; }
 const GRADS = PAL.slice(0, 4).map(([a, b]) => grad(a, b)); // 4 premieres paires de la palette commune
 
-function srcLabel(s) { return s === 'itunes' ? 'iTunes' : 'Radio France'; } // marques : non traduites
+function srcLabel(s) { return s === 'itunes' ? 'iTunes' : s === 'espana' ? 'España' : 'Radio France'; } // marques : non traduites
 
 // Bandeau de nouvelle version (bas de fenetre). Verification GitHub au
 // montage, puis toutes les 30 min tant qu'aucune reponse n'est obtenue (hors
@@ -140,6 +140,7 @@ function shell() {
           <div class="seg" id="srcSeg" role="group" aria-label="Source">
             <button data-src="itunes" aria-pressed="true"><span class="src-dot" style="background:var(--c-hist)"></span>iTunes</button>
             <button data-src="radiofrance" aria-pressed="false"><span class="src-dot" style="background:var(--c-doc)"></span>Radio France</button>
+            <button data-src="espana" aria-pressed="false"><span class="src-dot" style="background:var(--c-hist)"></span>España</button>
           </div>
           <div class="search">
             <svg class="mag" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20"/></svg>
