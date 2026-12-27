@@ -379,5 +379,6 @@
   "ihm_boite_racine": "the categories",
   "ihm_ep_chercher": "Find an episode",
   "ihm_ep_trouves": "{n} of {total} episodes",
-  "ihm_src_tous": "All"
+  "ihm_src_tous": "All",
+  "prog_verif_boite": "Checking the files already on the box"
 }

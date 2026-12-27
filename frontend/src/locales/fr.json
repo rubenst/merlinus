@@ -379,5 +379,6 @@
   "ihm_boite_racine": "les catégories",
   "ihm_ep_chercher": "Chercher un épisode",
   "ihm_ep_trouves": "{n} sur {total} épisodes",
-  "ihm_src_tous": "Tous"
+  "ihm_src_tous": "Tous",
+  "prog_verif_boite": "Vérification des fichiers déjà sur la boîte"
 }

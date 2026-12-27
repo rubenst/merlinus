@@ -1157,7 +1157,8 @@ func (a *App) publierEditions(c *device.Client, mac string) error {
 	//     detecte. La passe complete est declenchee une premiere fois par boite
 	//     (marqueur absent), puis a chaque modification externe detectee :
 	//     sinon son cout serait paye a chaque publication.
-	complet := !verificationMediasFaite(mac) || boiteModifieeExternement(mac, reel)
+	dejaFaite, modifiee := verificationMediasFaite(mac), boiteModifieeExternement(mac, reel)
+	complet := !dejaFaite || modifiee
 	sourceJPG := func(u string) string {
 		if store.Has(library.CheminIllustration(u)) {
 			return library.CheminIllustration(u) // bibliotheque : source de verite des medias
@@ -1172,7 +1173,20 @@ func (a *App) publierEditions(c *device.Client, mac string) error {
 	c.SetTimeout(60 * time.Second) // la boite hache chaque fichier verifie (op31)
 	aReparer := map[string]bool{}
 	interrompu := false
-	for _, m := range mediasAVerifier(publie, nouveaux, couverts, complet, sourceJPG) {
+	aVerifier := mediasAVerifier(publie, nouveaux, couverts, complet, sourceJPG)
+	// La boite hache chaque fichier : plusieurs minutes pour une carte remplie,
+	// d'ou une progression et la raison dans le journal.
+	if len(aVerifier) > 0 {
+		log.Printf("publication %s : verification de %d fichier(s) sur la boite (complete : %v, deja faite : %v, liste changee ailleurs : %v)",
+			mac, len(aVerifier), complet, dejaFaite, modifiee)
+	}
+	debutVerif := time.Now()
+	for i, m := range aVerifier {
+		eta := int64(-1)
+		if i > 0 {
+			eta = int64((time.Since(debutVerif) / time.Duration(i) * time.Duration(len(aVerifier)-i)).Seconds())
+		}
+		a.emitProgresSync(ProgresSync{Libelle: "prog_verif_boite", Pct: 100 * float64(i) / float64(len(aVerifier)), EtaSecondes: eta})
 		present, _, err := c.IsFileExist(m.nom, nil)
 		if err != nil {
 			log.Printf("publication %s : verification des medias interrompue (%v)", mac, err)
@@ -1198,6 +1212,9 @@ func (a *App) publierEditions(c *device.Client, mac string) error {
 		log.Printf("publication %s : %d media(s) absent(s) de la boite, renvoye(s)", mac, len(aReparer))
 	}
 	verificationComplete := complet && !interrompu
+	if len(aVerifier) > 0 {
+		log.Printf("publication %s : verification terminee en %s", mac, time.Since(debutVerif).Round(time.Second))
+	}
 	envois = append(envois, envoi{nom: nomPlaylist, data: plEnc, taille: int64(len(plEnc))})
 
 	var total int64
