@@ -501,6 +501,7 @@ export namespace itunes {
 	    episodeMatch?: string;
 	    ages?: string[];
 	    langue?: string;
+	    source?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Podcast(source);
@@ -519,6 +520,7 @@ export namespace itunes {
 	        this.episodeMatch = source["episodeMatch"];
 	        this.ages = source["ages"];
 	        this.langue = source["langue"];
+	        this.source = source["source"];
 	    }
 	}
 

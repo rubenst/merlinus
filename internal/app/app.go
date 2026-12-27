@@ -1967,6 +1967,13 @@ func (a *App) Internet() bool {
 // CatalogueInitial renvoie les series a afficher par defaut pour une source :
 // le classement enfants pour iTunes, le listing jeunesse pour Radio France.
 func (a *App) CatalogueInitial(source string) ([]itunes.Podcast, error) {
+	if source == sourceTous {
+		listes, err := reunirSources(a.catalogueInitial)
+		if err != nil {
+			return nil, err
+		}
+		return annoterAges(melanger(listes, nil)), nil
+	}
 	l, err := a.catalogueInitial(source)
 	return annoterAges(l), err
 }
@@ -2003,6 +2010,13 @@ func (a *App) catalogueInitial(source string) (_ []itunes.Podcast, err error) {
 const enrichirRechercheParEpisode = true
 
 func (a *App) RechercheCatalogue(source, terme string) ([]itunes.Podcast, error) {
+	if source == sourceTous {
+		listes, err := reunirSources(func(s string) ([]itunes.Podcast, error) { return a.rechercheCatalogue(s, terme) })
+		if err != nil {
+			return nil, err
+		}
+		return annoterAges(melanger(listes, motsCherches(terme))), nil
+	}
 	l, err := a.rechercheCatalogue(source, terme)
 	return annoterAges(l), err
 }

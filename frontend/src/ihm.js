@@ -59,7 +59,7 @@ function construireBoite(m) {
 function grad(a, b) { return 'linear-gradient(140deg,' + a + ',' + b + ')'; }
 const GRADS = PAL.slice(0, 4).map(([a, b]) => grad(a, b)); // 4 premieres paires de la palette commune
 
-function srcLabel(s) { return s === 'itunes' ? 'iTunes' : s === 'espana' ? 'España' : s === 'soundcarrot' ? 'SoundCarrot' : 'Radio France'; } // marques : non traduites
+function srcLabel(s) { return s === 'tous' ? t('ihm_src_tous') : s === 'itunes' ? 'iTunes' : s === 'espana' ? 'España' : s === 'soundcarrot' ? 'SoundCarrot' : 'Radio France'; } // marques : non traduites
 
 // Bandeau de nouvelle version (bas de fenetre). Verification GitHub au
 // montage, puis toutes les 30 min tant qu'aucune reponse n'est obtenue (hors
@@ -139,6 +139,7 @@ function shell() {
         <p class="lead">${t('ihm_cat_lead')}</p>
         <div class="catbar">
           <div class="seg" id="srcSeg" role="group" aria-label="Source">
+            <button data-src="tous" aria-pressed="false">${t('ihm_src_tous')}</button>
             <button data-src="itunes" aria-pressed="true"><span class="src-dot" style="background:var(--c-hist)"></span>iTunes</button>
             <button data-src="radiofrance" aria-pressed="false"><span class="src-dot" style="background:var(--c-doc)"></span>Radio France</button>
             <button data-src="espana" aria-pressed="false"><span class="src-dot" style="background:var(--c-hist)"></span>España</button>
@@ -1082,7 +1083,7 @@ export async function monterIHM(app) {
     }
     // Backfill de l'identite catalogue (utile pour une serie creee avant, ou
     // reconstruite depuis la boite, qui ne l'avait pas encore).
-    if (!sn._src && curSrc) sn._src = curSrc;
+    if (!sn._src && (serie.source || curSrc)) sn._src = serie.source || curSrc;
     if (!sn._srcId && serie.id) sn._srcId = serie.id;
     if (!sn._srcImg && serie.image) sn._srcImg = serie.image;
     if (!Array.isArray(sn.child)) sn.child = [];
@@ -1183,7 +1184,7 @@ export async function monterIHM(app) {
     if (!r.ok) return { ok: false, message: r.message };
     await modifierTravail(mac, (a) => { insererEpisode(a, serie, ep, categorieUUID); });
     // Serie suivie : memorise son identite catalogue (survit aux synchros).
-    if (serie && serie.uuid && serie.id) { try { EnregistrerSuivi(mac, serie.uuid, curSrc, serie.id, serie.image || '', serie.title || ''); } catch (_) {} }
+    if (serie && serie.uuid && serie.id) { try { EnregistrerSuivi(mac, serie.uuid, serie.source || curSrc, serie.id, serie.image || '', serie.title || ''); } catch (_) {} }
     return { ok: true };
   }
 
@@ -1253,7 +1254,7 @@ export async function monterIHM(app) {
         : '<div class="thumb sq" style="background:' + GRADS[i % GRADS.length] + '"><span class="ico">🎧</span></div>';
       // Pas de nombre d'épisodes sur les cartes : Radio France ne le fournit pas
       // dans son listing, donc on ne l'affiche nulle part (cohérence iTunes/RF).
-      const meta = esc(p.artist || '');
+      const meta = esc([p.source ? srcLabel(p.source) : '', p.artist || ''].filter(Boolean).join(' · '));
       const suivi = serieSuivie(p.uuid) ? '<div class="serie-tagrow"><span class="serie-tag suivie">' + t('ihm_serie_suivie') + '</span></div>' : '';
       return '<article class="card mini-card" tabindex="0" data-serie="' + i + '">' + vis
         + '<div class="body"><h3>' + esc(p.title) + '</h3>' + (meta ? '<div class="metarow">' + meta + '</div>' : '')
@@ -1305,7 +1306,7 @@ export async function monterIHM(app) {
     // l'accueil), titre + bouton puis description a droite.
     return '<div class="detail-head"><div class="detail-thumb" style="' + vis + '">' + (img ? '' : '🎧') + '</div>'
       + '<div class="detail-info"><div class="detail-titre"><div class="detail-titre-txt">'
-      + '<p class="eyebrow" style="margin-bottom:2px">' + esc(srcLabel(curSrc)) + (p.artist ? ' · ' + esc(p.artist) : '') + '</p>'
+      + '<p class="eyebrow" style="margin-bottom:2px">' + esc(srcLabel(p.source || curSrc)) + (p.artist ? ' · ' + esc(p.artist) : '') + '</p>'
       + '<h1 class="page-title" style="font-size:26px">' + esc(p.title) + '</h1>'
       + (n ? '<p class="lead" style="margin-top:6px">' + t('ihm_ep_count', { n }) + '</p>' : '') + '</div>'
       + bouton + '</div>' + desc + '</div></div>';
@@ -1334,12 +1335,12 @@ export async function monterIHM(app) {
     if (!(await enLigne())) { afficheHorsLigne(catDetail); return; }
     try {
       await chargerEtats();
-      const feed = await EpisodesSerie(curSrc, p.id);
+      const feed = await EpisodesSerie(p.source || curSrc, p.id);
       const eps = (feed && feed.episodes) || [];
       if (!eps.length && !(await enLigne())) { afficheHorsLigne(catDetail); return; }
       afficherDetailSerie(p, feed, eps);
     } catch (e) {
-      journaliser('serie ' + curSrc + ' ' + p.id, e);
+      journaliser('serie ' + (p.source || curSrc) + ' ' + p.id, e);
       if (!(await enLigne())) { afficheHorsLigne(catDetail); return; }
       catDetail.innerHTML = boutonRetour() + etatCarte('', '⚠️', t('ihm_cat_error'), detailErreurCatalogue(e), true);
       lierRetour();

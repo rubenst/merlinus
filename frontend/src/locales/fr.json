@@ -378,5 +378,6 @@
   "ihm_boite_deplaces": "{n} élément(s) déplacé(s) dans « {nom} ».",
   "ihm_boite_racine": "les catégories",
   "ihm_ep_chercher": "Chercher un épisode",
-  "ihm_ep_trouves": "{n} sur {total} épisodes"
+  "ihm_ep_trouves": "{n} sur {total} épisodes",
+  "ihm_src_tous": "Tous"
 }

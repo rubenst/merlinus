@@ -71,6 +71,8 @@ type Podcast struct {
 	// vides quand la source ne les indique pas.
 	Ages   []string `json:"ages,omitempty"`
 	Langue string   `json:"langue,omitempty"`
+	// Source : renseignee seulement dans la recherche sur tous les catalogues.
+	Source string `json:"source,omitempty"`
 }
 
 // Episode est un episode de podcast. Sert d'"histoire" a l'affichage.

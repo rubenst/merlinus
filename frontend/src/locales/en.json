@@ -378,5 +378,6 @@
   "ihm_boite_deplaces": "{n} item(s) moved to “{nom}”.",
   "ihm_boite_racine": "the categories",
   "ihm_ep_chercher": "Find an episode",
-  "ihm_ep_trouves": "{n} of {total} episodes"
+  "ihm_ep_trouves": "{n} of {total} episodes",
+  "ihm_src_tous": "All"
 }
