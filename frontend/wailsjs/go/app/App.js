@@ -22,6 +22,10 @@ export function CatalogueInitial(arg1) {
   return window['go']['app']['App']['CatalogueInitial'](arg1);
 }
 
+export function DefinirGroupePerso(arg1, arg2) {
+  return window['go']['app']['App']['DefinirGroupePerso'](arg1, arg2);
+}
+
 export function DefinirHoraires(arg1, arg2) {
   return window['go']['app']['App']['DefinirHoraires'](arg1, arg2);
 }
@@ -136,6 +140,10 @@ export function RadiosDisponibles(arg1) {
 
 export function RechercheCatalogue(arg1, arg2) {
   return window['go']['app']['App']['RechercheCatalogue'](arg1, arg2);
+}
+
+export function RecupererContenu(arg1) {
+  return window['go']['app']['App']['RecupererContenu'](arg1);
 }
 
 export function RegleHeure(arg1) {

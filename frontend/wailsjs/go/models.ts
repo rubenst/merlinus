@@ -193,6 +193,7 @@ export namespace app {
 	    ext: string;
 	    taille: number;
 	    cover: boolean;
+	    groupe?: string;
 	    ajout: number;
 	    duree: number;
 	    img?: string;
@@ -209,6 +210,7 @@ export namespace app {
 	        this.ext = source["ext"];
 	        this.taille = source["taille"];
 	        this.cover = source["cover"];
+	        this.groupe = source["groupe"];
 	        this.ajout = source["ajout"];
 	        this.duree = source["duree"];
 	        this.img = source["img"];
@@ -284,6 +286,20 @@ export namespace app {
 		    }
 		    return a;
 		}
+	}
+	export class Recuperation {
+	    restaures: number;
+	    perdus: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Recuperation(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.restaures = source["restaures"];
+	        this.perdus = source["perdus"];
+	    }
 	}
 	export class ResultatMedia {
 	    ok: boolean;
@@ -477,6 +493,8 @@ export namespace itunes {
 	    explicit: boolean;
 	    nbEpisode: number;
 	    episodeMatch?: string;
+	    ages?: string[];
+	    langue?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Podcast(source);
@@ -493,6 +511,8 @@ export namespace itunes {
 	        this.explicit = source["explicit"];
 	        this.nbEpisode = source["nbEpisode"];
 	        this.episodeMatch = source["episodeMatch"];
+	        this.ages = source["ages"];
+	        this.langue = source["langue"];
 	    }
 	}
 

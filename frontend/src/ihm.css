@@ -655,3 +655,11 @@
 .ihm-root.avec-maj main{padding-bottom:84px}
 @keyframes maj-entree{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
 @media (prefers-reduced-motion:reduce){.maj-bar{animation:none}}
+
+.bt-ren{display:inline-flex;align-items:center}
+.bt-ren .ic{width:16px;height:16px;display:block}
+.filtres{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 4px}
+.filtres .seg{flex-wrap:wrap;align-items:center}
+.filtre-nom{font-size:12.5px;font-weight:700;color:var(--muted);padding:0 8px}
+.recup-btn{margin-top:10px;display:inline-flex;align-items:center;gap:7px}
+.recup-btn .ic{width:16px;height:16px}

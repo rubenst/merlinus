@@ -165,10 +165,10 @@ export function creerVueArbre(opts) {
       + (rem ? t('ihm_arbre_annuler') : icone('trash-2')) + '</button>';
   }
   function boutonRenommer(path) {
-    return '<button class="bt-ren" data-act="renommer" data-path="' + path + '" title="' + t('ihm_arbre_renommer') + '" aria-label="' + t('ihm_arbre_renommer') + '">✎</button>';
+    return '<button class="bt-ren" data-act="renommer" data-path="' + path + '" title="' + t('ihm_arbre_renommer') + '" aria-label="' + t('ihm_arbre_renommer') + '">' + icone('pencil') + '</button>';
   }
   function boutonDossier(path) {
-    return '<button class="bt-ren" data-act="dossier" data-path="' + path + '" title="' + escAttr(t('ihm_dossier_nouveau')) + '">＋📁</button>';
+    return '<button class="bt-ren" data-act="dossier" data-path="' + path + '" title="' + escAttr(t('ihm_dossier_nouveau')) + '" aria-label="' + escAttr(t('ihm_dossier_nouveau')) + '">' + icone('folder-plus') + '</button>';
   }
   // Contrôle "nouvelle catégorie" : bouton, ou formulaire de saisie si ouvert.
   function controleCreer() {

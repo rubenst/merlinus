@@ -15,6 +15,8 @@ export function Boites():Promise<Array<app.Boite>>;
 
 export function CatalogueInitial(arg1:string):Promise<Array<itunes.Podcast>>;
 
+export function DefinirGroupePerso(arg1:string,arg2:string):Promise<void>;
+
 export function DefinirHoraires(arg1:string,arg2:device.Horaires):Promise<void>;
 
 export function DefinirIllustrationPerso(arg1:string,arg2:string):Promise<void>;
@@ -72,6 +74,8 @@ export function PublierEditions(arg1:string):Promise<void>;
 export function RadiosDisponibles(arg1:string):Promise<app.RadiosResult>;
 
 export function RechercheCatalogue(arg1:string,arg2:string):Promise<Array<itunes.Podcast>>;
+
+export function RecupererContenu(arg1:string):Promise<app.Recuperation>;
 
 export function RegleHeure(arg1:string):Promise<boolean>;
 

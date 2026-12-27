@@ -15,7 +15,7 @@ import { fmtOctets, fmtDuree } from './format.js';
 import { creerVueArbre } from './arbreboite.js';
 import { creerDecouverte } from './decouverte.js';
 
-import { EtatBoite, CatalogueInitial, RechercheCatalogue, EpisodesSerie, Internet, ArbreBoite, ArbreTravail, EnregistrerArbreTravail, Boites, NommerBoite, DemarrerVeille, PublierEditions, DefinirWifi, DefinirHoraires, LireHoraires, LireFavoris, LireEcoutes, RegleHeure, DernieresEcoutes, EjecterBoite, EtatSauvegarde, RestaurerBoite, RetirerBoite, SupprimerBoite, TelechargerEpisode, TelechargerImageSerie, EtatsBoite, EditionsEnAttente, EstimationStockage, LireStockage, TaillesArbre, EnregistrerSuivi, NouveautesAccueil, ImporterHistoirePerso, ListerHistoiresPerso, SupprimerHistoirePerso, DefinirIllustrationPerso, RenommerHistoirePerso, VerifierMiseAJour, JournaliserIHM } from '../wailsjs/go/app/App';
+import { EtatBoite, CatalogueInitial, RechercheCatalogue, EpisodesSerie, Internet, ArbreBoite, ArbreTravail, EnregistrerArbreTravail, Boites, NommerBoite, DemarrerVeille, PublierEditions, DefinirWifi, DefinirHoraires, LireHoraires, LireFavoris, LireEcoutes, RegleHeure, DernieresEcoutes, EjecterBoite, EtatSauvegarde, RestaurerBoite, RetirerBoite, SupprimerBoite, TelechargerEpisode, TelechargerImageSerie, EtatsBoite, EditionsEnAttente, EstimationStockage, LireStockage, TaillesArbre, EnregistrerSuivi, NouveautesAccueil, ImporterHistoirePerso, ListerHistoiresPerso, SupprimerHistoirePerso, DefinirIllustrationPerso, RenommerHistoirePerso, DefinirGroupePerso, RecupererContenu, VerifierMiseAJour, JournaliserIHM } from '../wailsjs/go/app/App';
 import { EventsOn, BrowserOpenURL } from '../wailsjs/runtime/runtime';
 import { creerListeVirtuelle } from './vliste.js';
 import { creerLecteur, fmtTemps } from './lecteur.js';
@@ -175,6 +175,7 @@ function shell() {
               <div class="counter rem"><div class="v" id="cRem">0</div><div class="k">${t('ihm_boite_c_rem')}</div></div>
             </div>
             <button class="sync-btn" id="syncBtn">${t('ihm_boite_sync')}</button>
+            <button class="opt-btn recup-btn" id="recupBtn" type="button" title="${t('ihm_recup_aide')}">${icone('undo-2')} ${t('ihm_recup')}</button>
             <div class="sync-prog" id="syncProg" hidden>
               <div class="sync-prog-top"><span id="syncProgLabel"></span><span id="syncProgPct"></span></div>
               <div class="sync-prog-bar"><i id="syncProgFill"></i></div>
@@ -1152,10 +1153,33 @@ export async function monterIHM(app) {
   }
 
   let derniereListe = [];
-  function renderSeries(list) {
-    derniereListe = list || [];
+  let filtreAge = '', filtreLangue = ''; // '' = tout
+  const AGES = [['', 'ihm_filtre_tous'], ['Under-5s', 'ihm_filtre_moins5'], ['6-10', 'ihm_filtre_6_10'], ['11plus', 'ihm_filtre_11']];
+  const LANGUES = [['', 'ihm_filtre_tous'], ['es', 'ihm_filtre_es'], ['fr', 'ihm_filtre_fr']];
+  function groupeFiltre(nom, choix, actif) {
+    return '<div class="seg" role="group" aria-label="' + escAttr(t('ihm_filtre_' + nom)) + '"><span class="filtre-nom">' + t('ihm_filtre_' + nom) + '</span>'
+      + choix.map(([v, k]) => '<button data-filtre="' + nom + '" data-val="' + v + '" aria-pressed="' + (v === actif) + '">' + t(k) + '</button>').join('') + '</div>';
+  }
+  // Filtres appliques sur la liste deja recue : age et langue ne sont proposes
+  // que si la source les indique pour au moins une serie.
+  function renderSeries(toutes) {
+    derniereListe = toutes || [];
+    const avecAge = derniereListe.some((p) => p.ages && p.ages.length);
+    const avecLangue = derniereListe.some((p) => p.langue);
+    const list = derniereListe.filter((p) => (!avecAge || !filtreAge || (p.ages || []).includes(filtreAge))
+      && (!avecLangue || !filtreLangue || p.langue === filtreLangue));
+    const inconnus = avecAge && filtreAge ? derniereListe.filter((p) => !(p.ages && p.ages.length)).length : 0;
+    const barre = (avecAge || avecLangue)
+      ? '<div class="filtres">' + (avecAge ? groupeFiltre('age', AGES, filtreAge) : '') + (avecLangue ? groupeFiltre('langue', LANGUES, filtreLangue) : '') + '</div>'
+        + (inconnus ? '<p class="count-note">' + t('ihm_filtre_sans_age', { n: inconnus }) + '</p>' : '')
+      : '';
+    const brancherFiltres = () => catListWrap.querySelectorAll('[data-filtre]').forEach((b) => b.addEventListener('click', () => {
+      if (b.getAttribute('data-filtre') === 'age') filtreAge = b.getAttribute('data-val'); else filtreLangue = b.getAttribute('data-val');
+      renderSeries(derniereListe);
+    }));
     if (!list.length) {
-      catListWrap.innerHTML = '<div class="empty"><div class="e-ico">🔍</div><p>' + t('ihm_cat_empty') + '</p></div>';
+      catListWrap.innerHTML = barre + '<div class="empty"><div class="e-ico">🔍</div><p>' + t('ihm_cat_empty') + '</p></div>';
+      brancherFiltres();
       return;
     }
     const cards = list.map((p, i) => {
@@ -1171,7 +1195,8 @@ export async function monterIHM(app) {
       return '<article class="card mini-card" tabindex="0" data-serie="' + i + '">' + vis
         + '<div class="body"><h3>' + esc(p.title) + '</h3>' + (meta ? '<div class="metarow">' + meta + '</div>' : '') + suivi + '</div></article>';
     }).join('');
-    catListWrap.innerHTML = '<div class="grid catalog">' + cards + '</div>';
+    catListWrap.innerHTML = barre + '<div class="grid catalog">' + cards + '</div>';
+    brancherFiltres();
     catListWrap.querySelectorAll('[data-serie]').forEach((el) => {
       const p = list[+el.getAttribute('data-serie')];
       el.addEventListener('click', () => ouvrirSerie(p));
@@ -1536,24 +1561,44 @@ export async function monterIHM(app) {
       + '<div class="perso-tools">'
         + '<button class="perso-tool" data-act="renom" title="' + t('ihm_perso_renommer') + '" aria-label="' + t('ihm_perso_renommer') + '">' + icone('pencil') + '</button>'
         + '<button class="perso-tool" data-act="illus" title="' + t('ihm_perso_illustrer') + '" aria-label="' + t('ihm_perso_illustrer') + '">' + icone('image') + '</button>'
+        + '<button class="perso-tool" data-act="groupe" title="' + escAttr(t('ihm_groupe_ranger')) + '" aria-label="' + escAttr(t('ihm_groupe_ranger')) + '">' + icone('folder-plus') + '</button>'
         + '<button class="perso-tool" data-act="suppr"' + (h.referencee ? ' disabled' : '') + ' title="' + (h.referencee ? t('ihm_perso_suppr_ref') : t('ihm_perso_suppr')) + '" aria-label="' + t('ihm_perso_suppr') + '">' + icone('trash-2') + '</button>'
       + '</div>'
       + '<div class="ep-txt"><b>' + esc(h.titre) + '</b><span class="ep-date">' + esc(dateAjoutPerso(h.ajout)) + '</span>'
-      + '<span class="ep-meta">' + meta + '</span></div>'
+      + '<span class="ep-meta">' + meta + (h.groupe ? ' · ' + esc(h.groupe) : '') + '</span></div>'
       + lecteurPerso.progres(h.uuid, h.duree)
       + '<div class="ep-pied">' + ligneArbrePerso(etat) + '</div></article>';
+  }
+  let groupeActif = null; // null = tous, '' = sans groupe
+  const groupesPerso = () => [...new Set(persoListe.map((h) => h.groupe).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  function barreGroupes() {
+    const noms = groupesPerso();
+    if (!noms.length) return '';
+    const bouton = (val, texte) => '<button data-groupe="' + escAttr(val === null ? '*' : '=' + val) + '" aria-pressed="' + (val === groupeActif) + '">' + texte + '</button>';
+    return '<div class="filtres"><div class="seg">' + bouton(null, t('ihm_filtre_tous'))
+      + noms.map((n) => bouton(n, esc(n))).join('')
+      + (persoListe.some((h) => !h.groupe) ? bouton('', t('ihm_groupe_aucun')) : '') + '</div></div>';
   }
   function renderPerso(liste) {
     const wrap = q('#persoWrap'); if (!wrap) return;
     persoListe = liste;
+    if (groupeActif !== null && !persoListe.some((h) => (h.groupe || '') === groupeActif)) groupeActif = null;
+    const visibles = persoListe.filter((h) => groupeActif === null || (h.groupe || '') === groupeActif);
     const imp = '<button class="dropzone" id="importBtn"' + (persoBusy ? ' disabled' : '') + '><span class="di">＋</span><span>'
       + t('ihm_perso_import') + '</span><small>' + t('ihm_perso_import_sub') + '</small></button>';
-    wrap.innerHTML = '<div class="perso-grille">' + imp + liste.map(cartePerso).join('') + '</div>';
+    wrap.innerHTML = barreGroupes() + '<div class="perso-grille">' + imp + visibles.map(cartePerso).join('') + '</div>';
     const ib = wrap.querySelector('#importBtn');
     if (ib) { ib.addEventListener('click', importerPerso); brancherFeedbackDrop(ib); }
     if (!wrap.dataset.delegue) { // un seul jeu d'ecouteurs : les cartes sont re-rendues
       wrap.dataset.delegue = '1';
       wrap.addEventListener('click', (ev) => {
+        const g = ev.target.closest('[data-groupe]');
+        if (g) {
+          const v = g.getAttribute('data-groupe');
+          groupeActif = v === '*' ? null : v.slice(1);
+          renderPerso(persoListe);
+          return;
+        }
         const c = ev.target.closest('.ep-card'); if (!c) return;
         const uuid = c.getAttribute('data-uuid');
         const h = persoListe.find((x) => x.uuid === uuid); if (!h) return;
@@ -1564,6 +1609,7 @@ export async function monterIHM(app) {
           if (a === 'renom') renommerPerso(h, c);
           else if (a === 'illus') illustrerPerso(h);
           else if (a === 'suppr') supprimerPerso(h);
+          else if (a === 'groupe') grouperPerso(h, c);
           else actionArbrePerso(h, a, act);
           return;
         }
@@ -1595,12 +1641,39 @@ export async function monterIHM(app) {
     });
     inp.addEventListener('blur', () => valider(false));
   }
+  // Rangement inline : un champ (groupes existants proposes), Entree pour valider,
+  // vide pour sortir du groupe.
+  function grouperPerso(h, el) {
+    const body = el && el.querySelector('.ep-txt');
+    if (!body || body.querySelector('.perso-rename')) return;
+    const inp = document.createElement('input');
+    inp.className = 'perso-rename'; inp.type = 'text'; inp.value = h.groupe || ''; inp.maxLength = 40;
+    inp.placeholder = t('ihm_groupe_ph'); inp.setAttribute('list', 'groupesPerso');
+    const choix = document.createElement('datalist'); choix.id = 'groupesPerso';
+    groupesPerso().forEach((n) => { const o = document.createElement('option'); o.value = n; choix.appendChild(o); });
+    body.append(inp, choix); inp.focus(); inp.select();
+    let fini = false;
+    const valider = async (annuler) => {
+      if (fini) return; fini = true;
+      const val = (inp.value || '').trim();
+      if (!annuler && val !== (h.groupe || '')) { try { await DefinirGroupePerso(h.uuid, val); } catch (_) {} }
+      await chargerPerso();
+    };
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); valider(false); }
+      else if (e.key === 'Escape') { e.preventDefault(); valider(true); }
+    });
+    inp.addEventListener('blur', () => valider(false));
+  }
   async function importerPerso() {
     if (persoBusy) return;
     persoBusy = true; renderPerso(await safePerso()); // reflete l'etat desactive
     try {
       lecteurPerso.arreter(); // un re-import ecrit peut-etre le fichier en cours de lecture
-      await ImporterHistoirePerso(); // selection multiple : importe tous les fichiers
+      const groupe = groupeActif; // import depuis un groupe affiche : on y range
+      const avant = new Set(persoListe.map((h) => h.uuid));
+      const nouvelles = (await ImporterHistoirePerso()) || []; // selection multiple
+      if (groupe) for (const h of nouvelles) if (!avant.has(h.uuid)) await DefinirGroupePerso(h.uuid, groupe);
     } catch (e) {
       persoBusy = false;
       await chargerPerso();
@@ -1684,6 +1757,33 @@ export async function monterIHM(app) {
 
   // ---- Synchro (retour visuel seulement, pas de metier) ----
   const syncMsg = q('#syncMsg');
+  // Recuperation apres l'application officielle : le backend relit la boite et
+  // remet le contenu manquant dans le travail ; la synchro reste a lancer.
+  async function recupererContenu() {
+    const b = box(); const bouton = q('#recupBtn');
+    if (!b || !b.mac || syncEnCours || ajoutEnCours) return;
+    syncEnCours = true; majEtatBoutons(); bouton.disabled = true;
+    app.classList.add('sync-lock'); q('#boxCats').classList.add('tree-lock');
+    afficheMsg(t('ihm_recup_ing'), '');
+    pausePoll(); // la boite n'accepte qu'une connexion
+    try {
+      while (fileTravail) await fileTravail;
+      arbreMac = null; // la vue en memoire ne doit plus ecraser le travail
+      const r = await RecupererContenu(b.mac);
+      afficheMsg(t(r.restaures ? 'ihm_recup_ok' : 'ihm_recup_rien', { n: r.restaures })
+        + (r.perdus ? ' ' + t('ihm_recup_perdus', { n: r.perdus }) : ''), r.restaures ? 'ok' : '');
+    } catch (e) {
+      afficheMsg(msgErreur(e), 'err');
+    } finally {
+      q('#boxCats').classList.remove('tree-lock'); app.classList.remove('sync-lock');
+      syncEnCours = false; bouton.disabled = false;
+      resumePoll();
+      await chargerArbre(true);
+      await rafraichirEtats();
+      majEtatBoutons();
+    }
+  }
+  q('#recupBtn').addEventListener('click', recupererContenu);
   function afficheMsg(texte, type) {
     if (!syncMsg) return;
     if (!texte) { syncMsg.hidden = true; syncMsg.textContent = ''; return; }
