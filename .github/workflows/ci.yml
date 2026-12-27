@@ -31,7 +31,7 @@ jobs:
           # macOS : universel (Intel + Apple Silicon) et livre en .dmg, comme
           # la release, pour tester a chaque push ce qui sera distribue.
           - name: macos
-            runner: macos-latest
+            runner: macos-15-intel
             platform: -platform darwin/universal
           - name: windows-amd64
             runner: windows-latest
