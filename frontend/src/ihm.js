@@ -1678,11 +1678,12 @@ export async function monterIHM(app) {
       let html = '<div class="bloc' + (ouvert ? ' ouvert' : '') + '" data-bloc="' + escAttr(g) + '">'
         + '<div class="dossier-carte" role="button" tabindex="0" aria-expanded="' + ouvert + '">'
         + '<span class="dos-chevron">' + (ouvert ? '▾' : '▸') + '</span>'
-        + '<div class="dos-vis">' + (img ? '<img src="' + img + '" alt=""><span class="dos-marque">' + icone('folder') + '</span>' : icone('folder')) + '</div>'
+        + '<span class="dos-type">' + icone(ouvert ? 'folder-open' : 'folder') + '</span>'
+        + '<div class="dos-vis' + (img ? '' : ' sans-image') + '">' + (img ? '<img src="' + img + '" alt=""><span class="dos-marque">' + icone('folder') + '</span>' : icone('folder')) + '</div>'
         + '<div class="dos-txt"><b>' + esc(niveaux(g)[prof]) + '</b><small>' + t('ihm_dossier_nb', { n }) + '</small></div>'
         + '<div class="dos-outils">' + (n ? outil('boite', 'plus', t('ihm_groupe_boite')) : '') + (prof ? '' : outil('sous', 'folder-plus', t('ihm_dossier_sous')))
         + outil('importer', 'upload', t('ihm_dossier_importer')) + outil('nom', 'pencil', t('ihm_perso_renommer'))
-        + outil('img', 'image', t('ihm_perso_illustrer'))
+        + outil('photo', 'camera', t('ihm_dossier_photo')) + outil('img', 'shapes', t('ihm_perso_illustrer'))
         + (imagesDossiers[g] ? outil('auto', 'undo-2', t('ihm_dossier_image_auto')) : '')
         + outil('suppr', 'trash-2', t('ihm_dossier_supprimer')) + '</div></div>';
       if (ouvert) {
@@ -1733,11 +1734,38 @@ export async function monterIHM(app) {
     await sauverImagesDossiers();
     await chargerPerso();
   }
+  // Photo de l'ordinateur pour un dossier : recadree au carre, au format des
+  // illustrations de la boite (JPEG 256 x 256).
+  function choisirPhoto(g) {
+    const champ = document.createElement('input');
+    champ.type = 'file'; champ.accept = 'image/*'; champ.hidden = true;
+    (q('.ihm-root') || app).appendChild(champ);
+    champ.addEventListener('change', () => {
+      const f = champ.files && champ.files[0];
+      champ.remove();
+      if (!f) return;
+      const url = URL.createObjectURL(f);
+      const im = new Image();
+      im.onload = async () => {
+        const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+        const c = Math.min(im.width, im.height);
+        cv.getContext('2d').drawImage(im, (im.width - c) / 2, (im.height - c) / 2, c, c, 0, 0, 256, 256);
+        URL.revokeObjectURL(url);
+        imagesDossiers[g] = cv.toDataURL('image/jpeg', 0.9);
+        await sauverImagesDossiers();
+        renderPerso(persoListe);
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); alert(t('ihm_dossier_photo_err')); };
+      im.src = url;
+    });
+    champ.click();
+  }
   async function actionDossier(act, g, carte) {
     if (act === 'boite') return ajouterGroupeArbre(g, carte.querySelector('[data-dos="boite"]'));
     if (act === 'suppr') return supprimerDossier(g);
     if (act === 'importer') { ouverts.add(g); noterOuverts(); return importerPerso(g); }
     if (act === 'sous') { ouverts.add(g); noterOuverts(); nouveauDans = g; renderPerso(persoListe); q('#dossierNom').focus(); return; }
+    if (act === 'photo') return choisirPhoto(g);
     if (act === 'nom') return renommerDossier(g, carte);
     if (act === 'img') {
       const res = await ouvrirEditeurIllustration({ nom: niveaux(g).pop(), valeur: {}, hote: q('.ihm-root') || app });

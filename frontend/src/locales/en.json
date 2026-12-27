@@ -355,5 +355,7 @@
   "ihm_dossier_importer": "Import files here",
   "ihm_dossier_vide": "Empty folder: drag files here",
   "ihm_dossier_sortir": "Drop here to take out of folders",
-  "ihm_dossier_racine": "My stories"
+  "ihm_dossier_racine": "My stories",
+  "ihm_dossier_photo": "Choose a photo",
+  "ihm_dossier_photo_err": "This picture cannot be read."
 }

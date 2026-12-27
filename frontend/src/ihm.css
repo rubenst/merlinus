@@ -769,3 +769,16 @@
 .perso-grille.arbre .ep-card.perso .perso-tools{opacity:0}
 .perso-grille.arbre .ep-card.perso:hover .perso-tools,.perso-grille.arbre .ep-card.perso:focus-within .perso-tools{opacity:1}
 .perso-grille.arbre .ep-card.perso .ep-txt b{min-height:0;margin:0;display:block;overflow:hidden;text-overflow:ellipsis}
+/* Dossiers bien distincts des fichiers ; fleche et lecture lisibles */
+.dos-type{display:none}
+.perso-grille.arbre .dos-type{display:grid;place-items:center;flex:none;color:#ffcf5c}
+.perso-grille.arbre .dos-type .ic{width:30px;height:30px;fill:rgba(255,207,92,.35)}
+.perso-grille.arbre .dos-vis.sans-image{display:none}
+.perso-grille.arbre .dossier-carte,.perso-grille.arbre .bloc.ouvert > .dossier-carte{min-height:48px;background:rgba(255,207,92,.08);margin:2px 0}
+.perso-grille.arbre .dossier-carte > .dos-txt b{font-size:17px;color:#ffe3a3}
+.perso-grille.arbre .dossier-carte > .dos-chevron,.perso-grille.arbre .bloc > .dossier-carte > .dos-chevron{width:32px;font-size:26px;line-height:1;margin-left:2px}
+.perso-grille.arbre .ep-card.perso{min-height:46px;padding-left:40px}
+.perso-grille.arbre .ep-card.perso .ep-vis-wrap,.perso-grille.arbre .ep-card.perso .ep-vis{width:38px;height:38px;border-radius:19px}
+.perso-grille.arbre .ep-card.perso .ep-play{width:28px;height:28px;opacity:1;background:rgba(10,8,24,.72);border:2px solid #fff;color:#fff}
+.perso-grille.arbre .ep-card.perso .ep-play svg{width:13px;height:13px}
+.perso-grille.arbre .ep-card.perso.joue .ep-play{background:var(--accent)}

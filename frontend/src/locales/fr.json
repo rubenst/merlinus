@@ -355,5 +355,7 @@
   "ihm_dossier_importer": "Importer des fichiers ici",
   "ihm_dossier_vide": "Dossier vide : glisse des fichiers ici",
   "ihm_dossier_sortir": "Déposer ici pour sortir des dossiers",
-  "ihm_dossier_racine": "Mes histoires"
+  "ihm_dossier_racine": "Mes histoires",
+  "ihm_dossier_photo": "Choisir une photo",
+  "ihm_dossier_photo_err": "Cette image ne peut pas être lue."
 }
