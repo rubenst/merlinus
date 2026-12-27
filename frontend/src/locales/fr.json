@@ -327,5 +327,8 @@
   "ihm_recup_ing": "Comparaison avec la boîte…",
   "ihm_recup_ok": "Histoires retrouvées : {n}. Vérifie l'arbre puis synchronise.",
   "ihm_recup_rien": "Aucune histoire à renvoyer. Lance quand même une synchro : les fichiers seront vérifiés.",
-  "ihm_recup_perdus": "Sans fichier sur cet ordinateur : {n}."
+  "ihm_recup_perdus": "Sans fichier sur cet ordinateur : {n}.",
+  "ihm_groupe_boite": "Ajouter le groupe à la boîte",
+  "ihm_groupe_ajoute": "Histoires ajoutées au dossier : {n}. Synchronise depuis l'onglet Boîte.",
+  "ihm_groupe_deja": "Tout ce groupe est déjà dans l'arbre de la boîte."
 }

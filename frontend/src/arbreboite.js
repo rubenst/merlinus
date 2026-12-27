@@ -26,7 +26,7 @@ function tronquerOctets(s, max) {
 // UUID v4 canonique : la publication refuse tout autre format (un UUID non
 // canonique serait encode comme la racine). randomUUID n'existe qu'en contexte
 // sur ; getRandomValues, disponible partout, sert de repli.
-function uuidV4() {
+export function uuidV4() {
   try { if (crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (_) { /* contexte non sûr */ }
   const b = crypto.getRandomValues(new Uint8Array(16));
   b[6] = (b[6] & 0x0f) | 0x40;

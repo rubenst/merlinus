@@ -12,7 +12,7 @@ import iconeUrl from './assets/merlinus.svg';
 import { t, plur, lang } from './i18n.js';
 import { barreStockage, esc, escAttr, imgCat, icone, PAL, msgErreur } from './composants.js';
 import { fmtOctets, fmtDuree } from './format.js';
-import { creerVueArbre } from './arbreboite.js';
+import { creerVueArbre, uuidV4 as nouvelUUID } from './arbreboite.js';
 import { creerDecouverte } from './decouverte.js';
 
 import { EtatBoite, CatalogueInitial, RechercheCatalogue, EpisodesSerie, Internet, ArbreBoite, ArbreTravail, EnregistrerArbreTravail, Boites, NommerBoite, DemarrerVeille, PublierEditions, DefinirWifi, DefinirHoraires, LireHoraires, LireFavoris, LireEcoutes, RegleHeure, DernieresEcoutes, EjecterBoite, EtatSauvegarde, RestaurerBoite, RetirerBoite, SupprimerBoite, TelechargerEpisode, TelechargerImageSerie, EtatsBoite, EditionsEnAttente, EstimationStockage, LireStockage, TaillesArbre, EnregistrerSuivi, NouveautesAccueil, ImporterHistoirePerso, ListerHistoiresPerso, SupprimerHistoirePerso, DefinirIllustrationPerso, RenommerHistoirePerso, DefinirGroupePerso, RecupererContenu, VerifierMiseAJour, JournaliserIHM } from '../wailsjs/go/app/App';
@@ -1577,7 +1577,9 @@ export async function monterIHM(app) {
     const bouton = (val, texte) => '<button data-groupe="' + escAttr(val === null ? '*' : '=' + val) + '" aria-pressed="' + (val === groupeActif) + '">' + texte + '</button>';
     return '<div class="filtres"><div class="seg">' + bouton(null, t('ihm_filtre_tous'))
       + noms.map((n) => bouton(n, esc(n))).join('')
-      + (persoListe.some((h) => !h.groupe) ? bouton('', t('ihm_groupe_aucun')) : '') + '</div></div>';
+      + (persoListe.some((h) => !h.groupe) ? bouton('', t('ihm_groupe_aucun')) : '') + '</div>'
+      + (groupeActif ? '<button class="opt-btn groupe-add" type="button" data-groupe-boite>' + icone('folder-plus') + ' ' + t('ihm_groupe_boite') + '</button>' : '')
+      + '</div><p class="count-note" id="groupeMsg" hidden></p>';
   }
   function renderPerso(liste) {
     const wrap = q('#persoWrap'); if (!wrap) return;
@@ -1592,6 +1594,8 @@ export async function monterIHM(app) {
     if (!wrap.dataset.delegue) { // un seul jeu d'ecouteurs : les cartes sont re-rendues
       wrap.dataset.delegue = '1';
       wrap.addEventListener('click', (ev) => {
+        const gb = ev.target.closest('[data-groupe-boite]');
+        if (gb) { ajouterGroupeArbre(groupeActif, gb); return; }
         const g = ev.target.closest('[data-groupe]');
         if (g) {
           const v = g.getAttribute('data-groupe');
@@ -1732,6 +1736,39 @@ export async function monterIHM(app) {
     });
     if (!fait) return;
     await chargerPerso();
+  }
+  // Ajoute un groupe entier sous une categorie, dans un dossier a son nom (reutilise
+  // s'il existe deja). Les histoires deja rangees dans l'arbre ne bougent pas.
+  async function ajouterGroupeArbre(nom, anchorEl) {
+    const mac = box().mac; if (!mac || !nom) return;
+    const histoires = persoListe.filter((h) => h.groupe === nom);
+    const cats = await categoriesBoite(mac);
+    const catUUID = await choisirCategorie(cats, anchorEl); // liste vide : le dit
+    if (!catUUID) return;
+    for (const h of histoires) await assurerIllustrationPerso(h);
+    // Titre limite a 63 octets sur la boite.
+    let titre = '';
+    for (const ch of nom) { if (new TextEncoder().encode(titre + ch).length > 63) break; titre += ch; }
+    let img = '';
+    try { img = await genererIllustration({ nom: titre, icone: ICONE_DEFAUT, couleur: COULEUR_DEFAUT }); } catch (_) { /* signale a la synchro */ }
+    let ajoutees = 0;
+    await modifierTravail(mac, (a) => {
+      const cat = a.find((c) => c.uuid === catUUID);
+      if (!cat) return false;
+      if (!Array.isArray(cat.child)) cat.child = [];
+      const manquantes = histoires.filter((h) => !contientUUID(a, h.uuid));
+      if (!manquantes.length) return false;
+      let dossier = cat.child.find((c) => Array.isArray(c.child) && !c._rem && (c._titre || c.title) === titre);
+      if (!dossier) {
+        dossier = { uuid: nouvelUUID(), title: titre, child: [], _new: true, _dossier: true, _img: img };
+        cat.child.push(dossier);
+      }
+      for (const h of manquantes) dossier.child.push({ uuid: h.uuid, title: h.titre, add_time: Math.floor(Date.now() / 1000), _new: true });
+      ajoutees = manquantes.length;
+    });
+    await chargerPerso();
+    const msg = q('#groupeMsg');
+    if (msg) { msg.hidden = false; msg.textContent = t(ajoutees ? 'ihm_groupe_ajoute' : 'ihm_groupe_deja', { n: ajoutees }); }
   }
   // Retrait d'une histoire perso, a la racine d'une categorie ou dans un dossier.
   async function retirerPersoArbre(uuid) {

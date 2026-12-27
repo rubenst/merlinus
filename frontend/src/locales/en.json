@@ -327,5 +327,8 @@
   "ihm_recup_ing": "Comparing with the box…",
   "ihm_recup_ok": "Stories recovered: {n}. Check the tree, then sync.",
   "ihm_recup_rien": "No story to resend. Sync anyway: files will be checked.",
-  "ihm_recup_perdus": "With no file on this computer: {n}."
+  "ihm_recup_perdus": "With no file on this computer: {n}.",
+  "ihm_groupe_boite": "Add group to the box",
+  "ihm_groupe_ajoute": "Stories added to the folder: {n}. Sync from the Box tab.",
+  "ihm_groupe_deja": "This whole group is already in the box tree."
 }
