@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"net/url"
@@ -26,20 +27,21 @@ var dossiers = map[string]string{"es": "explorar", "fr": "explorer"}
 
 const (
 	agent       = "Merlinus/0.1"
-	parallele   = 4        // requetes simultanees : on reste poli
-	tailleFiche = 64 << 10 // la fiche JSON-LD est en tete de page
+	parallele   = 4         // requetes simultanees : on reste poli
+	tailleFiche = 256 << 10 // les ages sont vers 135 Ko dans la page
 	taillePlan  = 8 << 20
 	maxEpisodes = 30 // fiches d'episode lues par recherche
 )
 
 // Show est une emission referencee. Cle = "es/slug".
 type Show struct {
-	Cle    string `json:"cle"`
-	Titre  string `json:"titre"`
-	Desc   string `json:"desc"`
-	Image  string `json:"image"`
-	Auteur string `json:"auteur"`
-	Flux   string `json:"flux"`
+	Cle    string   `json:"cle"`
+	Titre  string   `json:"titre"`
+	Desc   string   `json:"desc"`
+	Image  string   `json:"image"`
+	Auteur string   `json:"auteur"`
+	Flux   string   `json:"flux"`
+	Ages   []string `json:"ages,omitempty"`
 }
 
 // Episode est une adresse d'episode : emission et mots de son titre.
@@ -125,6 +127,27 @@ type fiche struct {
 	Author      struct {
 		Name string `json:"name"`
 	} `json:"author"`
+	ages []string
+}
+
+var reAges = regexp.MustCompile(`data-podcast-ages="([^"]*)"`)
+
+// ages lit les tranches d'age affichees sur la fiche d'une emission.
+func ages(body []byte) []string {
+	m := reAges.FindSubmatch(body)
+	if m == nil {
+		return nil
+	}
+	var l, out []string
+	if json.Unmarshal([]byte(html.UnescapeString(string(m[1]))), &l) != nil {
+		return nil
+	}
+	for _, a := range l {
+		if a == "Under-5s" || a == "6-10" || a == "11plus" {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 func (c *Client) fiche(chemin, genre string) (fiche, error) {
@@ -135,6 +158,7 @@ func (c *Client) fiche(chemin, genre string) (fiche, error) {
 	for _, m := range reFiche.FindAllSubmatch(body, -1) {
 		var f fiche
 		if json.Unmarshal(m[1], &f) == nil && f.Type == genre {
+			f.ages = ages(body)
 			return f, nil
 		}
 	}
@@ -154,7 +178,7 @@ func (c *Client) Show(cle string) (Show, error) {
 	if !strings.HasPrefix(f.WebFeed, "https://") && !strings.HasPrefix(f.WebFeed, "http://") {
 		return Show{}, errors.New("SoundCarrot : emission sans flux")
 	}
-	return Show{Cle: cle, Titre: f.Name, Desc: sansBalises(f.Description), Image: f.Image, Auteur: f.Author.Name, Flux: f.WebFeed}, nil
+	return Show{Cle: cle, Titre: f.Name, Desc: sansBalises(f.Description), Image: f.Image, Auteur: f.Author.Name, Flux: f.WebFeed, Ages: f.ages}, nil
 }
 
 var reBalise = regexp.MustCompile(`<[^>]*>`)

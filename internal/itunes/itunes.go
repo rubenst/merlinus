@@ -67,6 +67,10 @@ type Podcast struct {
 	// EPISODES correspond au terme recherche (cf. RechercheParEpisode). Sert a
 	// afficher "contient : <titre>". Vide pour une correspondance de serie.
 	EpisodeMatch string `json:"episodeMatch,omitempty"`
+	// Ages ("Under-5s", "6-10", "11plus") et Langue viennent de SoundCarrot ;
+	// vides quand la source ne les indique pas.
+	Ages   []string `json:"ages,omitempty"`
+	Langue string   `json:"langue,omitempty"`
 }
 
 // Episode est un episode de podcast. Sert d'"histoire" a l'affichage.

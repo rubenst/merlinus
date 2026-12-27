@@ -20,12 +20,13 @@ const ficPerso = "travail/perso.json"
 type HistoirePerso struct {
 	UUID   string `json:"uuid"`
 	Titre  string `json:"titre"`
-	Ext    string `json:"ext"`           // "mp3" ou "aac"
-	Taille int64  `json:"taille"`        // octets du media stocke
-	Cover  bool   `json:"cover"`         // illustration presente
-	Ajout  int64  `json:"ajout"`         // horodatage unix
-	Duree  int    `json:"duree"`         // secondes, 0 si inconnue (calcule, non persiste)
-	Img    string `json:"img,omitempty"` // data URL de l'illustration (calcule, non persiste)
+	Ext    string `json:"ext"`              // "mp3" ou "aac"
+	Taille int64  `json:"taille"`           // octets du media stocke
+	Cover  bool   `json:"cover"`            // illustration presente
+	Groupe string `json:"groupe,omitempty"` // classement libre, local a ce Mac
+	Ajout  int64  `json:"ajout"`            // horodatage unix
+	Duree  int    `json:"duree"`            // secondes, 0 si inconnue (calcule, non persiste)
+	Img    string `json:"img,omitempty"`    // data URL de l'illustration (calcule, non persiste)
 	// Referencee : l'histoire est presente dans l'arbre de travail d'une boite
 	// (calcule, non persiste). Quand vrai, la suppression est interdite.
 	Referencee bool `json:"referencee"`
@@ -133,7 +134,7 @@ func (a *App) importerChemin(chemin string) (HistoirePerso, error) {
 	remplace := false
 	for i := range l {
 		if l[i].UUID == imp.UUID {
-			h.Ajout = l[i].Ajout
+			h.Ajout, h.Groupe = l[i].Ajout, l[i].Groupe
 			l[i] = h
 			remplace = true
 			break
@@ -188,6 +189,24 @@ func (a *App) RenommerHistoirePerso(uuid, titre string) {
 	for i := range l {
 		if l[i].UUID == uuid {
 			l[i].Titre = titre
+			a.ecrirePerso(l)
+			return
+		}
+	}
+}
+
+// DefinirGroupePerso range une histoire dans un groupe (vide : aucun).
+func (a *App) DefinirGroupePerso(uuid, groupe string) {
+	groupe = strings.TrimSpace(groupe)
+	if r := []rune(groupe); len(r) > 40 {
+		groupe = string(r[:40])
+	}
+	a.muPerso.Lock()
+	defer a.muPerso.Unlock()
+	l := a.lirePerso()
+	for i := range l {
+		if l[i].UUID == uuid {
+			l[i].Groupe = groupe
 			a.ecrirePerso(l)
 			return
 		}

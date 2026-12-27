@@ -6,6 +6,7 @@ package app
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/louis49/merlinus/internal/itunes"
@@ -15,7 +16,7 @@ import (
 
 const (
 	sourceSoundCarrot = "soundcarrot"
-	ficSCShows        = "cache/soundcarrot/emissions.json"
+	ficSCShows        = "cache/soundcarrot/emissions-v2.json"
 	ficSCEpisodes     = "cache/soundcarrot/episodes.json"
 	dureeSC           = 7 * 24 * time.Hour
 )
@@ -97,6 +98,7 @@ func serieSC(s soundcarrot.Show) itunes.Podcast {
 	return itunes.Podcast{
 		ID: s.Cle, UUID: itunes.UUIDDeterministe("soundcarrot:" + s.Cle),
 		Title: s.Titre, Artist: s.Auteur, Image: s.Image,
+		Ages: s.Ages, Langue: s.Cle[:2],
 	}
 }
 
@@ -161,3 +163,23 @@ func (a *App) feedSoundCarrot(id string) (itunes.Feed, error) {
 	}
 	return itunes.ParseFeedComplet(a.sc.HTTP, show.Flux)
 }
+
+// annoterAges reprend les ages de l'annuaire SoundCarrot deja en cache pour les
+// series d'une autre source portant le meme titre. Ne declenche aucune lecture
+// sur le reseau.
+func annoterAges(series []itunes.Podcast) []itunes.Podcast {
+	ages := map[string][]string{}
+	for _, s := range lireCacheSC[soundcarrot.Show](ficSCShows).Liste {
+		if len(s.Ages) > 0 {
+			ages[titreComparable(s.Titre)] = s.Ages
+		}
+	}
+	for i := range series {
+		if len(series[i].Ages) == 0 {
+			series[i].Ages = ages[titreComparable(series[i].Title)]
+		}
+	}
+	return series
+}
+
+func titreComparable(t string) string { return strings.Join(soundcarrot.Mots(sansAccentsES(t)), " ") }

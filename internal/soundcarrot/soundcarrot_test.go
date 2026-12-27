@@ -14,7 +14,7 @@ func serveur(t *testing.T) *Client {
 			`<url><loc>https://soundcarrot.com/de/explorar/zwei/</loc></url></urlset>`,
 		"/fr/explorer/deux/": `<script type="application/ld+json">{"@type":"PodcastSeries","name":"Deux","webFeed":"https://x.test/2"}</script>`,
 		"/es/explorar/uno/": `<head><script type="application/ld+json">{"@type":"PodcastSeries","name":"Uno",` +
-			`"description":"Dinosaurios<hr>","image":"https://x.test/i.webp","webFeed":"https://x.test/rss","author":{"name":"Ana"}}</script>`,
+			`"description":"Dinosaurios<hr>","image":"https://x.test/i.webp","webFeed":"https://x.test/rss","author":{"name":"Ana"}}</script><button data-podcast-ages="[&quot;Under-5s&quot;]">`,
 		"/sitemap.xml":                        `<sitemapindex><sitemap><loc>https://soundcarrot.com/sitemap-episodes/1.xml</loc></sitemap></sitemapindex>`,
 		"/sitemap-episodes/1.xml":             `<urlset><url><loc>https://soundcarrot.com/es/explorar/uno/el-d-a-del-volc-n/</loc></url></urlset>`,
 		"/es/explorar/uno/el-d-a-del-volc-n/": `<script type="application/ld+json">{"@type":"PodcastEpisode","name":"El día del volcán"}</script>`,
@@ -34,7 +34,7 @@ func serveur(t *testing.T) *Client {
 func TestIndexEtRecherche(t *testing.T) {
 	c := serveur(t)
 	shows, complet, err := c.Index(nil)
-	if err != nil || !complet || len(shows) != 2 || shows[1].Cle != "fr/deux" || shows[0].Cle != "es/uno" || shows[0].Desc != "Dinosaurios" {
+	if err != nil || !complet || len(shows) != 2 || shows[1].Cle != "fr/deux" || shows[0].Cle != "es/uno" || shows[0].Desc != "Dinosaurios" || len(shows[0].Ages) != 1 {
 		t.Fatalf("index : %v %v %+v", err, complet, shows)
 	}
 	if got := Chercher(shows, Mots("los dinosaurios")); len(got) != 1 {

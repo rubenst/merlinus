@@ -1003,6 +1003,8 @@ func (a *App) publierEditions(c *device.Client, mac string) error {
 	// Arbre a publier : editions de l'arbre de travail (LOCAL-FIRST, source de
 	// verite ; absentes -> republication a l'identique) et garde-fous.
 	travailJSON, _ := store.Load(ficTravail(mac))
+	memoriserEffacement(mac, reel) // avant que le cache ne soit remplace
+	demandes := retraitsDemandes(travailJSON)
 	prep, err := preparerArbre(reel, travailJSON)
 	if err != nil {
 		return err
@@ -1348,6 +1350,7 @@ func (a *App) publierEditions(c *device.Client, mac string) error {
 	} else {
 		log.Printf("publication %s : travail modifie pendant la synchronisation, conserve pour la prochaine", mac)
 	}
+	oublierRetraits(mac, demandes)
 	a.marquerSync(mac) // date de derniere synchro (pour l'accueil)
 	return nil
 }
@@ -1917,7 +1920,12 @@ func (a *App) Internet() bool {
 
 // CatalogueInitial renvoie les series a afficher par defaut pour une source :
 // le classement enfants pour iTunes, le listing jeunesse pour Radio France.
-func (a *App) CatalogueInitial(source string) (_ []itunes.Podcast, err error) {
+func (a *App) CatalogueInitial(source string) ([]itunes.Podcast, error) {
+	l, err := a.catalogueInitial(source)
+	return annoterAges(l), err
+}
+
+func (a *App) catalogueInitial(source string) (_ []itunes.Podcast, err error) {
 	defer func() { journaliserCatalogue("liste", source, "", err); err = erreurCatalogue(err) }()
 	if source == "radiofrance" {
 		return a.rf.List()
@@ -1948,7 +1956,12 @@ func (a *App) CatalogueInitial(source string) (_ []itunes.Podcast, err error) {
 // cf. DT1 dans docs/BUGS.md).
 const enrichirRechercheParEpisode = true
 
-func (a *App) RechercheCatalogue(source, terme string) (_ []itunes.Podcast, err error) {
+func (a *App) RechercheCatalogue(source, terme string) ([]itunes.Podcast, error) {
+	l, err := a.rechercheCatalogue(source, terme)
+	return annoterAges(l), err
+}
+
+func (a *App) rechercheCatalogue(source, terme string) (_ []itunes.Podcast, err error) {
 	defer func() { journaliserCatalogue("recherche", source, terme, err); err = erreurCatalogue(err) }()
 	if source == "radiofrance" {
 		return a.rf.Search(terme)
