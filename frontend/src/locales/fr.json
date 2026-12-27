@@ -376,5 +376,7 @@
   "ihm_sync_non": "Ne pas synchroniser",
   "ihm_boite_glisse_n": "{n} éléments",
   "ihm_boite_deplaces": "{n} élément(s) déplacé(s) dans « {nom} ».",
-  "ihm_boite_racine": "les catégories"
+  "ihm_boite_racine": "les catégories",
+  "ihm_ep_chercher": "Chercher un épisode",
+  "ihm_ep_trouves": "{n} sur {total} épisodes"
 }

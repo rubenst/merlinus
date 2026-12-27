@@ -123,9 +123,14 @@ func (a *App) rechercheSoundCarrot(terme string) ([]itunes.Podcast, error) {
 	mots := soundcarrot.Mots(terme)
 	out := []itunes.Podcast{}
 	deja := map[string]bool{}
+	mentions := []itunes.Podcast{}
 	for _, s := range soundcarrot.Chercher(shows, mots) {
-		deja[s.Cle] = true
-		out = append(out, serieSC(s))
+		if soundcarrot.TitreContient(s, mots) {
+			deja[s.Cle] = true
+			out = append(out, serieSC(s))
+		} else {
+			mentions = append(mentions, serieSC(s))
+		}
 	}
 	parCle := map[string]soundcarrot.Show{}
 	for _, s := range shows {
@@ -138,9 +143,15 @@ func (a *App) rechercheSoundCarrot(terme string) ([]itunes.Podcast, error) {
 		}
 	}
 	for i, titre := range a.sc.TitresEpisodes(trouves) {
+		deja[trouves[i].Cle] = true
 		p := serieSC(parCle[trouves[i].Cle])
 		p.EpisodeMatch = titre
 		out = append(out, p)
+	}
+	for _, p := range mentions {
+		if !deja[p.ID] {
+			out = append(out, p)
+		}
 	}
 	return out, nil
 }

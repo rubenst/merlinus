@@ -1256,7 +1256,8 @@ export async function monterIHM(app) {
       const meta = esc(p.artist || '');
       const suivi = serieSuivie(p.uuid) ? '<div class="serie-tagrow"><span class="serie-tag suivie">' + t('ihm_serie_suivie') + '</span></div>' : '';
       return '<article class="card mini-card" tabindex="0" data-serie="' + i + '">' + vis
-        + '<div class="body"><h3>' + esc(p.title) + '</h3>' + (meta ? '<div class="metarow">' + meta + '</div>' : '') + suivi + '</div></article>';
+        + '<div class="body"><h3>' + esc(p.title) + '</h3>' + (meta ? '<div class="metarow">' + meta + '</div>' : '')
+        + (p.episodeMatch ? '<div class="ep-trouve">↳ ' + esc(p.episodeMatch) + '</div>' : '') + suivi + '</div></article>';
     }).join('');
     catListWrap.innerHTML = barre + '<div class="grid catalog">' + cards + '</div>';
     brancherFiltres();
@@ -1352,11 +1353,32 @@ export async function monterIHM(app) {
     etatTransitoire = new Map();
     const deplies = new Set(); // cartes a description depliee : etat porte par le modele, pas la cellule
     catDetail.innerHTML = boutonRetour() + enteteSerie(p, feed)
-      + (eps.length ? '<div class="seg vue-seg vue-eps">' + [['liste', t('ihm_vue_liste')], ['icones', t('ihm_vue_icones')]]
+      + (eps.length ? '<div class="ep-barre"><input type="search" class="perso-cherche ep-cherche" autocomplete="off" spellcheck="false" placeholder="' + escAttr(t('ihm_ep_chercher')) + '"><span class="count-note ep-nb"></span></div>'
+        + '<div class="seg vue-seg vue-eps">' + [['liste', t('ihm_vue_liste')], ['icones', t('ihm_vue_icones')]]
           .map(([v, lib]) => '<button type="button" data-vue-eps="' + v + '" aria-pressed="' + ((v === 'liste') === epsEnListe) + '">' + lib + '</button>').join('') + '</div>'
         + '<div class="ep-grille' + (epsEnListe ? ' en-liste' : '') + '"></div>'
         : '<div class="empty"><div class="e-ico">🎧</div><p>' + t('ihm_ep_vide') + '</p></div>');
     lierRetour();
+    // Recherche dans les episodes, pre-remplie avec ce qui a mene ici.
+    const plier = (v) => String(v || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    const motsDe = (v) => plier(v).split(/[^\p{L}\p{N}]+/u).filter((m) => m.length > 1 && !['de', 'la', 'el', 'los', 'las', 'un', 'una', 'en', 'del', 'le', 'les', 'des', 'du', 'une', 'et'].includes(m));
+    let vus = eps.map((_, i) => i); // indices des episodes affiches
+    const filtrer = (terme) => {
+      const mots = motsDe(terme);
+      const tous = (texte) => mots.every((m) => texte.includes(m));
+      if (!mots.length) return eps.map((_, i) => i);
+      const titres = [], textes = [];
+      eps.forEach((e, i) => {
+        const titre = plier(e.title);
+        if (tous(titre)) titres.push(i); else if (tous(titre + ' ' + plier(e.description))) textes.push(i);
+      });
+      return titres.concat(textes); // le titre d'abord
+    };
+    let cherche = (searchInput.value || '').trim();
+    // Terme qui designe la serie elle-meme : on montre tout.
+    if (motsDe(cherche).every((m) => plier(p.title).includes(m))) cherche = '';
+    if (cherche && !filtrer(cherche).length) cherche = p.episodeMatch && filtrer(p.episodeMatch).length ? p.episodeMatch : '';
+    vus = filtrer(cherche);
     const liste = catDetail.querySelector('.ep-grille');
 
     // Grille virtualisee PAR LIGNES : la liste virtuelle gere des lignes de
@@ -1364,7 +1386,7 @@ export async function monterIHM(app) {
     const GAP = 20, MIN_CARTE = 280;
     let cols = 1;
     const colonnesPour = (w) => (epsEnListe ? 1 : Math.max(1, Math.floor((w + GAP) / (MIN_CARTE + GAP))));
-    const invaliderEp = (i) => { if (vlActive && i >= 0) vlActive.invalider(Math.floor(i / cols)); };
+    const invaliderEp = (i) => { const k = vus.indexOf(i); if (vlActive && k >= 0) vlActive.invalider(Math.floor(k / cols)); };
     const carteDe = (i) => (liste ? liste.querySelector('.ep-card[data-i="' + i + '"]') : null);
     // Lecteur unique de la serie (cle = index d'episode) : la lecture survit au
     // recyclage des cartes par la liste virtuelle.
@@ -1404,7 +1426,7 @@ export async function monterIHM(app) {
       el.classList.add('ep-ligne');
       el.style.gridTemplateColumns = 'repeat(' + cols + ',minmax(0,1fr))';
       let h = '';
-      for (let i = r * cols; i < Math.min(eps.length, (r + 1) * cols); i++) h += carte(i);
+      for (let k = r * cols; k < Math.min(vus.length, (r + 1) * cols); k++) h += carte(vus[k]);
       el.innerHTML = h;
     };
 
@@ -1460,13 +1482,15 @@ export async function monterIHM(app) {
     const monterGrille = () => {
       if (vlActive) { vlActive.detruire(); vlActive = null; }
       cols = colonnesPour(liste.clientWidth);
+      liste.innerHTML = '';
+      if (!vus.length) return;
       let hEstim = 420;
       const ech = document.createElement('div');
       ech.style.cssText = 'visibility:hidden;position:absolute;left:0;right:0';
       rendreLigne(ech, 0); liste.appendChild(ech);
       if (ech.offsetHeight > 0) hEstim = ech.offsetHeight;
       ech.remove();
-      vlActive = creerListeVirtuelle({ hote: liste, nombre: Math.ceil(eps.length / cols), hauteurEstimee: hEstim, gap: GAP, rendre: rendreLigne });
+      vlActive = creerListeVirtuelle({ hote: liste, nombre: Math.ceil(vus.length / cols), hauteurEstimee: hEstim, gap: GAP, rendre: rendreLigne });
     };
     catDetail.querySelectorAll('[data-vue-eps]').forEach((b) => b.addEventListener('click', () => {
       epsEnListe = b.getAttribute('data-vue-eps') === 'liste';
@@ -1481,7 +1505,17 @@ export async function monterIHM(app) {
       clearTimeout(tResize);
       tResize = setTimeout(() => { if (liste && colonnesPour(liste.clientWidth) !== cols) monterGrille(); }, 120);
     };
+    const champ = catDetail.querySelector('.ep-cherche');
+    const compter = () => {
+      const nb = catDetail.querySelector('.ep-nb');
+      if (nb) nb.textContent = champ.value.trim() ? t('ihm_ep_trouves', { n: vus.length, total: eps.length }) : '';
+    };
+    if (champ) {
+      champ.value = cherche;
+      champ.addEventListener('input', () => { vus = filtrer(champ.value); compter(); monterGrille(); });
+    }
     if (eps.length) {
+      compter();
       monterGrille();
       window.addEventListener('resize', surResize);
     }

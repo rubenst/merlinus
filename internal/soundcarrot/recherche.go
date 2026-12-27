@@ -67,6 +67,9 @@ func Chercher(shows []Show, mots []string) []Show {
 	return append(parTitre, parDesc...)
 }
 
+// TitreContient : le titre de l'emission contient-il tous les mots ?
+func TitreContient(s Show, mots []string) bool { return contientTous(plier(s.Titre), mots) }
+
 func contientTous(texte string, mots []string) bool {
 	for _, m := range mots {
 		if !strings.Contains(texte, plier(m)) {

@@ -7,10 +7,12 @@ package app
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 
 	"github.com/louis49/merlinus/internal/itunes"
+	"github.com/louis49/merlinus/internal/soundcarrot"
 )
 
 const (
@@ -71,8 +73,59 @@ func (a *App) listeEspana() ([]itunes.Podcast, error) {
 	return append(out, classement...), nil
 }
 
+// episodesRTVE : pour chaque emission RTVE hors de "deja", le premier des 200
+// derniers episodes dont le titre contient tous les mots.
+func (a *App) episodesRTVE(terme string, deja []itunes.Podcast) []itunes.Podcast {
+	mots := soundcarrot.Mots(sansAccentsES(terme))
+	if len(mots) == 0 {
+		return nil
+	}
+	vues := map[string]bool{}
+	for _, p := range deja {
+		vues[p.ID] = true
+	}
+	series := seriesRTVE("")
+	trouves := make([]string, len(series))
+	var wg sync.WaitGroup
+	jetons := make(chan struct{}, 4)
+	for i, s := range series {
+		programme, ok := strings.CutPrefix(s.ID, prefixeRTVE)
+		if !ok || vues[s.ID] {
+			continue
+		}
+		wg.Add(1)
+		jetons <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-jetons }()
+			f, err := itunes.ParseFeedComplet(a.es.HTTP, fmt.Sprintf("%s?size=%d", fluxRTVE(programme), tailleRTVE))
+			if err != nil {
+				return // recherche "au mieux" : une emission muette n'echoue pas tout
+			}
+			for _, e := range f.Episodes {
+				titre := sansAccentsES(strings.ToLower(e.Title))
+				if !slices.ContainsFunc(mots, func(m string) bool { return !strings.Contains(titre, m) }) {
+					trouves[i] = e.Title
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	out := []itunes.Podcast{}
+	for i, titre := range trouves {
+		if titre != "" {
+			p := series[i]
+			p.EpisodeMatch = titre
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 func (a *App) rechercheEspana(terme string) ([]itunes.Podcast, error) {
 	out := seriesRTVE(terme)
+	out = append(out, a.episodesRTVE(terme, out)...)
 	series, err := a.es.Search(terme)
 	if err != nil {
 		if len(out) > 0 {

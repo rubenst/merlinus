@@ -376,5 +376,7 @@
   "ihm_sync_non": "Don't sync",
   "ihm_boite_glisse_n": "{n} items",
   "ihm_boite_deplaces": "{n} item(s) moved to “{nom}”.",
-  "ihm_boite_racine": "the categories"
+  "ihm_boite_racine": "the categories",
+  "ihm_ep_chercher": "Find an episode",
+  "ihm_ep_trouves": "{n} of {total} episodes"
 }
