@@ -337,7 +337,6 @@
   "ihm_niveaux_un": "One level",
   "ihm_niveaux_deux": "Two levels",
   "ihm_niveaux_synchro": "Layout changed. Sync to apply it to the box.",
-  "ihm_dossier_nouveau": "Put in a folder",
   "ihm_dossier_ranger": "Move",
   "ihm_dossier_annuler": "Cancel",
   "ihm_dossier_retour": "Back",
@@ -346,5 +345,10 @@
   "err_boite_modifiee": "The box was changed by another app. Nothing was sent: the tree has just been reread, check it and sync.",
   "ihm_vue_icones": "Icons",
   "ihm_vue_liste": "List",
-  "ihm_dossier_image_auto": "Automatic picture"
+  "ihm_dossier_image_auto": "Automatic picture",
+  "ihm_dossier_plusieurs": "Move several files",
+  "ihm_dossier_creer": "Create",
+  "ihm_dossier_nom_ph": "Folder name",
+  "ihm_dossier_supprimer": "Delete empty folder",
+  "ihm_perso_dossier_nouveau": "New folder"
 }

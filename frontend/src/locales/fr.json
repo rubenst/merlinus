@@ -337,7 +337,6 @@
   "ihm_niveaux_un": "À un niveau",
   "ihm_niveaux_deux": "À deux niveaux",
   "ihm_niveaux_synchro": "Classement modifié. Synchronise pour l'appliquer à la boîte.",
-  "ihm_dossier_nouveau": "Ranger dans un dossier",
   "ihm_dossier_ranger": "Ranger",
   "ihm_dossier_annuler": "Annuler",
   "ihm_dossier_retour": "Retour",
@@ -346,5 +345,10 @@
   "err_boite_modifiee": "La boîte a été modifiée par une autre application. Rien n'a été envoyé : l'arbre vient d'être relu, vérifie-le puis synchronise.",
   "ihm_vue_icones": "Icônes",
   "ihm_vue_liste": "Liste",
-  "ihm_dossier_image_auto": "Image automatique"
+  "ihm_dossier_image_auto": "Image automatique",
+  "ihm_dossier_plusieurs": "Ranger plusieurs fichiers",
+  "ihm_dossier_creer": "Créer",
+  "ihm_dossier_nom_ph": "Nom du dossier",
+  "ihm_dossier_supprimer": "Supprimer le dossier vide",
+  "ihm_perso_dossier_nouveau": "Nouveau dossier"
 }
