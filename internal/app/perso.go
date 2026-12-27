@@ -182,7 +182,7 @@ func (a *App) onFileDrop(x, y int, chemins []string) {
 		}
 		n++
 	}
-	wailsruntime.EventsEmit(a.ctx, "perso:depose", map[string]any{"importes": n, "erreur": dernErr})
+	wailsruntime.EventsEmit(a.ctx, "perso:depose", map[string]any{"importes": n, "erreur": dernErr, "x": x, "y": y})
 }
 
 // RenommerHistoirePerso change le titre d'une histoire perso. Titre vide ignore.

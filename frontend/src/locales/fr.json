@@ -354,5 +354,6 @@
   "ihm_dossier_sous": "Nouveau sous-dossier",
   "ihm_dossier_importer": "Importer des fichiers ici",
   "ihm_dossier_vide": "Dossier vide : glisse des fichiers ici",
-  "ihm_dossier_sortir": "Déposer ici pour sortir des dossiers"
+  "ihm_dossier_sortir": "Déposer ici pour sortir des dossiers",
+  "ihm_dossier_racine": "Mes histoires"
 }
