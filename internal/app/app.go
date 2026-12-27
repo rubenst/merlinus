@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -391,6 +392,41 @@ type EtatsUUID struct {
 }
 
 func (a *App) EtatsBoite(mac string) EtatsUUID {
+	return a.avecDossiersAplatis(mac, a.etatsArbre(mac))
+}
+
+// avecDossiersAplatis : a un niveau, un dossier retire de l'arbre compte encore
+// (serie suivie) tant qu'une de ses histoires y est.
+func (a *App) avecDossiersAplatis(mac string, e EtatsUUID) EtatsUUID {
+	var niv struct {
+		Dossiers []struct {
+			Node struct {
+				UUID string `json:"uuid"`
+			} `json:"node"`
+			Feuilles []string `json:"feuilles"`
+		} `json:"dossiers"`
+	}
+	if json.Unmarshal([]byte(a.LireNiveaux(mac)), &niv) != nil {
+		return e
+	}
+	sur, ajout := map[string]bool{}, map[string]bool{}
+	for _, u := range e.SurBoite {
+		sur[u] = true
+	}
+	for _, u := range e.AttenteAjout {
+		ajout[u] = true
+	}
+	for _, d := range niv.Dossiers {
+		if slices.ContainsFunc(d.Feuilles, func(u string) bool { return sur[u] }) {
+			e.SurBoite = append(e.SurBoite, d.Node.UUID)
+		} else if slices.ContainsFunc(d.Feuilles, func(u string) bool { return ajout[u] }) {
+			e.AttenteAjout = append(e.AttenteAjout, d.Node.UUID)
+		}
+	}
+	return e
+}
+
+func (a *App) etatsArbre(mac string) EtatsUUID {
 	e := EtatsUUID{SurBoite: []string{}, AttenteAjout: []string{}, AttenteSuppr: []string{}, Favoris: []string{}}
 	if data, err := store.Load(ficFavoris(mac)); err == nil {
 		_ = json.Unmarshal(data, &e.Favoris)

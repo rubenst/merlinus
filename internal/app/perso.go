@@ -32,12 +32,20 @@ type HistoirePerso struct {
 	Referencee bool `json:"referencee"`
 }
 
-// persoReferencees collecte les uuids d'histoires presentes dans un arbre de
-// travail de boite (travail-<mac>.json), pour interdire leur suppression.
+// persoReferencees collecte les uuids d'histoires presentes sur une boite (arbre
+// relu), en attente d'envoi (travail) ou recuperables (reference), pour
+// interdire leur suppression de la bibliotheque.
 func (a *App) persoReferencees() map[string]bool {
 	ref := map[string]bool{}
+	var fichiers []string
 	for _, mac := range store.SousDossiers("travail/boites") {
-		data, err := store.Load(ficTravail(mac))
+		fichiers = append(fichiers, ficTravail(mac))
+	}
+	for _, mac := range store.SousDossiers("cache/boites") {
+		fichiers = append(fichiers, ficArbre(mac), ficReference(mac))
+	}
+	for _, f := range fichiers {
+		data, err := store.Load(f)
 		if err != nil {
 			continue
 		}

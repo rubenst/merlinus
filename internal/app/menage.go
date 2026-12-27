@@ -79,7 +79,8 @@ func fichiersVivants() []string {
 		}
 	}
 	for _, k := range store.SousDossiers("cache/boites") {
-		out = append(out, "cache/boites/"+k+"/arbre.json")
+		// reference.json : histoires effacees de la boite mais recuperables.
+		out = append(out, "cache/boites/"+k+"/arbre.json", "cache/boites/"+k+"/reference.json")
 	}
 	return out
 }

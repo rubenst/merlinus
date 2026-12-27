@@ -50,7 +50,7 @@ export async function aplatir(arbre, memoire, imageDe) {
 
 // retablir recree les dossiers memorises et y range leurs histoires. La memoire
 // est dans l'ordre parent avant enfant. Renvoie vrai si modifie.
-export function retablir(arbre, memoire) {
+export function retablir(arbre, memoire, surBoite = new Set()) {
   let modifie = false;
   const crees = [];
   for (const fiche of memoire) {
@@ -60,7 +60,10 @@ export function retablir(arbre, memoire) {
     const cat = arbre.find((c) => conteneur(c) && tousLes([c]).includes(parent));
     let dossier = parent.child.find((n) => n.uuid === fiche.node.uuid);
     if (!dossier) {
-      dossier = { ...fiche.node, child: [], _new: true, _dossier: true };
+      dossier = { ...fiche.node, child: [], _dossier: true };
+      // Neuf seulement s'il n'est plus sur la boite : sinon sa corbeille doit le
+      // retirer avec ses histoires, et non les remonter.
+      if (!surBoite.has(dossier.uuid)) dossier._new = true;
       parent.child.splice(Math.min(fiche.rang, parent.child.length), 0, dossier);
       crees.push([parent, dossier]);
     }

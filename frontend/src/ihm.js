@@ -1022,7 +1022,10 @@ export async function monterIHM(app) {
     if (n === 1) {
       fait = await modifierTravail(mac, (a) => aplatirSiBesoin(mac, a));
     } else {
-      fait = await modifierTravail(mac, (a) => retablir(a, niv.dossiers));
+      const surBoite = new Set();
+      const noter = (l) => (l || []).forEach((x) => { surBoite.add(x.uuid); noter(x.child); });
+      noter(await ArbreBoite(mac));
+      fait = await modifierTravail(mac, (a) => retablir(a, niv.dossiers, surBoite));
       await EnregistrerNiveaux(mac, JSON.stringify({ niveaux: 2, dossiers: [] }));
     }
     await chargerArbre(true);
