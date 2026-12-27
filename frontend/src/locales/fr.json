@@ -357,5 +357,11 @@
   "ihm_dossier_sortir": "Déposer ici pour sortir des dossiers",
   "ihm_dossier_racine": "Mes histoires",
   "ihm_dossier_photo": "Choisir une photo",
-  "ihm_dossier_photo_err": "Cette image ne peut pas être lue."
+  "ihm_dossier_photo_err": "Cette image ne peut pas être lue.",
+  "ihm_menu": "Actions",
+  "ihm_perso_chercher": "Chercher un fichier",
+  "ihm_perso_rien": "Aucun fichier ne correspond.",
+  "ihm_dossier_avec": "Nouveau dossier avec ces {n} fichiers",
+  "ihm_dossier_sortir_menu": "Sortir du dossier",
+  "ihm_dossier_deplaces": "{n} fichier(s) rangé(s) dans « {nom} »."
 }

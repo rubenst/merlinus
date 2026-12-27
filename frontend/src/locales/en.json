@@ -357,5 +357,11 @@
   "ihm_dossier_sortir": "Drop here to take out of folders",
   "ihm_dossier_racine": "My stories",
   "ihm_dossier_photo": "Choose a photo",
-  "ihm_dossier_photo_err": "This picture cannot be read."
+  "ihm_dossier_photo_err": "This picture cannot be read.",
+  "ihm_menu": "Actions",
+  "ihm_perso_chercher": "Find a file",
+  "ihm_perso_rien": "No matching file.",
+  "ihm_dossier_avec": "New folder with these {n} files",
+  "ihm_dossier_sortir_menu": "Take out of folder",
+  "ihm_dossier_deplaces": "{n} file(s) moved to “{nom}”."
 }
