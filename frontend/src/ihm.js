@@ -16,7 +16,7 @@ import { creerVueArbre, uuidV4 as nouvelUUID } from './arbreboite.js';
 import { creerDecouverte } from './decouverte.js';
 import { aplatir, retablir, categorieDe } from './niveaux.js';
 
-import { EtatBoite, CatalogueInitial, RechercheCatalogue, EpisodesSerie, Internet, ArbreBoite, ArbreTravail, EnregistrerArbreTravail, Boites, NommerBoite, DemarrerVeille, PublierEditions, DefinirWifi, DefinirHoraires, LireHoraires, LireFavoris, LireEcoutes, RegleHeure, DernieresEcoutes, EjecterBoite, EtatSauvegarde, RestaurerBoite, RetirerBoite, SupprimerBoite, TelechargerEpisode, TelechargerImageSerie, EtatsBoite, EditionsEnAttente, EstimationStockage, LireStockage, TaillesArbre, EnregistrerSuivi, NouveautesAccueil, ImporterHistoirePerso, ListerHistoiresPerso, SupprimerHistoirePerso, DefinirIllustrationPerso, RenommerHistoirePerso, DefinirGroupePerso, RecupererContenu, DetecterEffacement, IgnorerEffacement, LireNiveaux, EnregistrerNiveaux, VerifierMiseAJour, JournaliserIHM } from '../wailsjs/go/app/App';
+import { EtatBoite, CatalogueInitial, RechercheCatalogue, EpisodesSerie, Internet, ArbreBoite, ArbreTravail, EnregistrerArbreTravail, Boites, NommerBoite, DemarrerVeille, PublierEditions, DefinirWifi, DefinirHoraires, LireHoraires, LireFavoris, LireEcoutes, RegleHeure, DernieresEcoutes, EjecterBoite, EtatSauvegarde, RestaurerBoite, RetirerBoite, SupprimerBoite, TelechargerEpisode, TelechargerImageSerie, EtatsBoite, EditionsEnAttente, EstimationStockage, LireStockage, TaillesArbre, EnregistrerSuivi, NouveautesAccueil, ImporterHistoirePerso, ListerHistoiresPerso, SupprimerHistoirePerso, DefinirIllustrationPerso, RenommerHistoirePerso, DefinirGroupePerso, RecupererContenu, DetecterEffacement, IgnorerEffacement, LireImagesDossiers, EnregistrerImagesDossiers, LireNiveaux, EnregistrerNiveaux, VerifierMiseAJour, JournaliserIHM } from '../wailsjs/go/app/App';
 import { EventsOn, BrowserOpenURL } from '../wailsjs/runtime/runtime';
 import { creerListeVirtuelle } from './vliste.js';
 import { creerLecteur, fmtTemps } from './lecteur.js';
@@ -1654,15 +1654,75 @@ export async function monterIHM(app) {
         + '<button type="button" class="opt-btn" data-sel="ok">' + t('ihm_dossier_ranger') + '</button>'
         + '<button type="button" class="opt-btn" data-sel="fin">' + t('ihm_dossier_annuler') + '</button>'
       : (persoListe.length ? '<button type="button" class="opt-btn" data-sel="debut">' + icone('folder-plus') + ' ' + t('ihm_dossier_nouveau') + '</button>' : '');
-    return '<div class="dossiers-barre">' + fil + outils + '</div><p class="count-note" id="groupeMsg" hidden></p>';
+    const vue = (val, texte) => '<button type="button" data-vue="' + val + '" aria-pressed="' + ((val === 'liste') === vueListe) + '">' + texte + '</button>';
+    const bascule = '<div class="seg vue-seg">' + vue('icones', t('ihm_vue_icones')) + vue('liste', t('ihm_vue_liste')) + '</div>';
+    return '<div class="dossiers-barre">' + fil + outils + bascule + '</div><p class="count-note" id="groupeMsg" hidden></p>';
   }
+  let vueListe = false;
+  try { vueListe = localStorage.getItem('vuePerso') === 'liste'; } catch (_) {}
+  let imagesDossiers = {};
+  LireImagesDossiers().then((j) => { imagesDossiers = JSON.parse(j) || {}; if (persoListe.length) renderPerso(persoListe); }).catch(() => {});
+  // Image choisie, sinon celle du premier audio illustre du dossier.
+  const vignetteDossier = (g) => imagesDossiers[g]
+    || (persoListe.filter((h) => dansGroupe(h, g) && h.img).sort((x, y) => x.titre.localeCompare(y.titre, undefined, { numeric: true }))[0] || {}).img || '';
   function cartesDossiers() {
     const prof = niveaux(groupeActif).length;
     if (prof > 1) return '';
     const noms = triés(groupesPerso().filter((g) => !prof || g.startsWith(groupeActif + ' / '))
       .map((g) => niveaux(g).slice(0, prof + 1).join(' / ')));
-    return noms.map((g) => '<button type="button" class="dossier-carte" data-groupe="' + escAttr('=' + g) + '">' + icone('folder')
-      + '<b>' + esc(niveaux(g)[prof]) + '</b><small>' + t('ihm_dossier_nb', { n: persoListe.filter((h) => dansGroupe(h, g)).length }) + '</small></button>').join('');
+    const outil = (act, ic, titre) => '<button type="button" class="perso-tool" data-dos="' + act + '" title="' + escAttr(titre) + '" aria-label="' + escAttr(titre) + '">' + icone(ic) + '</button>';
+    return noms.map((g) => {
+      const img = vignetteDossier(g);
+      return '<div class="dossier-carte" role="button" tabindex="0" data-groupe="' + escAttr('=' + g) + '">'
+        + '<div class="dos-vis">' + (img ? '<img src="' + img + '" alt="">' : icone('folder')) + (img ? '<span class="dos-marque">' + icone('folder') + '</span>' : '') + '</div>'
+        + '<div class="dos-txt"><b>' + esc(niveaux(g)[prof]) + '</b><small>' + t('ihm_dossier_nb', { n: persoListe.filter((h) => dansGroupe(h, g)).length }) + '</small></div>'
+        + '<div class="dos-outils">' + outil('nom', 'pencil', t('ihm_perso_renommer')) + outil('img', 'image', t('ihm_perso_illustrer'))
+        + (imagesDossiers[g] ? outil('auto', 'undo-2', t('ihm_dossier_image_auto')) : '') + '</div></div>';
+    }).join('');
+  }
+  async function sauverImagesDossiers() {
+    try { await EnregistrerImagesDossiers(JSON.stringify(imagesDossiers)); } catch (e) { alert(msgErreur(e)); }
+  }
+  async function actionDossier(act, g, carte) {
+    if (act === 'nom') return renommerDossier(g, carte);
+    if (act === 'img') {
+      const res = await ouvrirEditeurIllustration({ nom: niveaux(g).pop(), valeur: {}, hote: q('.ihm-root') || app });
+      if (!res) return;
+      imagesDossiers[g] = res.image;
+    } else delete imagesDossiers[g];
+    await sauverImagesDossiers();
+    renderPerso(persoListe);
+  }
+  function renommerDossier(g, carte) {
+    const titre = carte.querySelector('.dos-txt b');
+    if (!titre) return;
+    const parts = niveaux(g);
+    const inp = document.createElement('input');
+    inp.className = 'perso-rename'; inp.type = 'text'; inp.value = parts[parts.length - 1]; inp.maxLength = 40;
+    titre.replaceWith(inp); inp.focus(); inp.select();
+    let fini = false;
+    const valider = async (annuler) => {
+      if (fini) return; fini = true;
+      const val = (inp.value || '').replace(/\//g, ' ').trim();
+      if (!annuler && val && val !== parts[parts.length - 1]) {
+        const neuf = [...parts.slice(0, -1), val].join(' / ');
+        for (const h of persoListe.filter((x) => dansGroupe(x, g))) {
+          try { await DefinirGroupePerso(h.uuid, neuf + h.groupe.slice(g.length)); } catch (_) {}
+        }
+        for (const k of Object.keys(imagesDossiers)) {
+          if (k === g || k.startsWith(g + ' / ')) { imagesDossiers[neuf + k.slice(g.length)] = imagesDossiers[k]; delete imagesDossiers[k]; }
+        }
+        await sauverImagesDossiers();
+      }
+      await chargerPerso();
+    };
+    inp.addEventListener('click', (e) => e.stopPropagation());
+    inp.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); valider(false); }
+      else if (e.key === 'Escape') { e.preventDefault(); valider(true); }
+    });
+    inp.addEventListener('blur', () => valider(false));
   }
   async function rangerSelection() {
     const val = (cible || '').trim();
@@ -1678,7 +1738,9 @@ export async function monterIHM(app) {
     const visibles = selection ? persoListe : persoListe.filter((h) => (h.groupe || null) === groupeActif);
     const imp = '<button class="dropzone" id="importBtn"' + (persoBusy ? ' disabled' : '') + '><span class="di">＋</span><span>'
       + t('ihm_perso_import') + '</span><small>' + t('ihm_perso_import_sub') + '</small></button>';
-    wrap.innerHTML = barreDossiers() + '<div class="perso-grille">' + imp + (selection ? '' : cartesDossiers()) + visibles.map(cartePerso).join('') + '</div>';
+    const dossiers = selection ? '' : cartesDossiers();
+    const fichiers = (vueListe ? [...visibles].sort((x, y) => x.titre.localeCompare(y.titre, undefined, { numeric: true })) : visibles).map(cartePerso).join('');
+    wrap.innerHTML = barreDossiers() + '<div class="perso-grille' + (vueListe ? ' liste' : '') + '">' + (vueListe ? dossiers + imp : imp + dossiers) + fichiers + '</div>';
     const ib = wrap.querySelector('#importBtn');
     if (ib) { ib.addEventListener('click', importerPerso); brancherFeedbackDrop(ib); }
     if (!wrap.dataset.delegue) { // un seul jeu d'ecouteurs : les cartes sont re-rendues
@@ -1698,6 +1760,19 @@ export async function monterIHM(app) {
           const u = coche.getAttribute('data-uuid');
           if (!selection.delete(u)) selection.add(u);
           renderPerso(persoListe);
+          return;
+        }
+        const vue = ev.target.closest('[data-vue]');
+        if (vue) {
+          vueListe = vue.getAttribute('data-vue') === 'liste';
+          try { localStorage.setItem('vuePerso', vueListe ? 'liste' : 'icones'); } catch (_) {}
+          renderPerso(persoListe);
+          return;
+        }
+        const dos = ev.target.closest('[data-dos]');
+        if (dos) {
+          const carte = dos.closest('.dossier-carte');
+          actionDossier(dos.getAttribute('data-dos'), carte.getAttribute('data-groupe').slice(1), carte);
           return;
         }
         const gb = ev.target.closest('[data-groupe-boite]');
@@ -1729,6 +1804,7 @@ export async function monterIHM(app) {
       });
       wrap.addEventListener('keydown', (ev) => {
         if (ev.target.id === 'dossierCible' && ev.key === 'Enter') { ev.preventDefault(); q('[data-sel="ok"]').click(); return; }
+        if (ev.target.classList.contains('dossier-carte') && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); ev.target.click(); return; }
         lecteurPerso.clavier(ev);
       });
     }
@@ -1860,7 +1936,7 @@ export async function monterIHM(app) {
     };
     const haut = titrer(niveaux(nom)[0]);
     const cats = await categoriesBoite(mac);
-    cats.push({ uuid: '*nouvelle', title: t('ihm_groupe_nouvelle_cat', { nom: haut }), img: await illustrer(haut) });
+    cats.push({ uuid: '*nouvelle', title: t('ihm_groupe_nouvelle_cat', { nom: haut }), img: vignetteDossier(niveaux(nom)[0]) || await illustrer(haut) });
     const catUUID = await choisirCategorie(cats, anchorEl);
     if (!catUUID) return;
     for (const h of histoires) await assurerIllustrationPerso(h);
@@ -1871,12 +1947,14 @@ export async function monterIHM(app) {
       for (const h of histoires) {
         if (contientUUID(a, h.uuid)) continue;
         let parent = cat;
+        let chemin = '';
         for (const niveau of niveaux(h.groupe)) {
+          chemin = chemin ? chemin + ' / ' + niveau : niveau;
           const titre = titrer(niveau);
           const freres = parent ? (parent.child || (parent.child = [])) : a;
           let d = freres.find((c) => Array.isArray(c.child) && !c._rem && (c._titre || c.title) === titre);
           if (!d) {
-            d = { uuid: nouvelUUID(), title: titre, child: [], _new: true, _dossier: true, _img: await illustrer(titre) };
+            d = { uuid: nouvelUUID(), title: titre, child: [], _new: true, _dossier: true, _img: vignetteDossier(chemin) || await illustrer(titre) };
             freres.push(d);
           }
           parent = d;

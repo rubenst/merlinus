@@ -343,5 +343,8 @@
   "ihm_dossier_retour": "Retour",
   "ihm_dossier_coches": "Clique sur les fichiers à ranger : {n}",
   "ihm_dossier_nb": "Fichiers : {n}",
-  "err_boite_modifiee": "La boîte a été modifiée par une autre application. Rien n'a été envoyé : l'arbre vient d'être relu, vérifie-le puis synchronise."
+  "err_boite_modifiee": "La boîte a été modifiée par une autre application. Rien n'a été envoyé : l'arbre vient d'être relu, vérifie-le puis synchronise.",
+  "ihm_vue_icones": "Icônes",
+  "ihm_vue_liste": "Liste",
+  "ihm_dossier_image_auto": "Image automatique"
 }

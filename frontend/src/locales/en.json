@@ -343,5 +343,8 @@
   "ihm_dossier_retour": "Back",
   "ihm_dossier_coches": "Click the files to move: {n}",
   "ihm_dossier_nb": "Files: {n}",
-  "err_boite_modifiee": "The box was changed by another app. Nothing was sent: the tree has just been reread, check it and sync."
+  "err_boite_modifiee": "The box was changed by another app. Nothing was sent: the tree has just been reread, check it and sync.",
+  "ihm_vue_icones": "Icons",
+  "ihm_vue_liste": "List",
+  "ihm_dossier_image_auto": "Automatic picture"
 }

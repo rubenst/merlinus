@@ -66,6 +66,10 @@ export function EnregistrerArbreTravail(arg1, arg2) {
   return window['go']['app']['App']['EnregistrerArbreTravail'](arg1, arg2);
 }
 
+export function EnregistrerImagesDossiers(arg1) {
+  return window['go']['app']['App']['EnregistrerImagesDossiers'](arg1);
+}
+
 export function EnregistrerNiveaux(arg1, arg2) {
   return window['go']['app']['App']['EnregistrerNiveaux'](arg1, arg2);
 }
@@ -124,6 +128,10 @@ export function LireFavoris(arg1) {
 
 export function LireHoraires(arg1) {
   return window['go']['app']['App']['LireHoraires'](arg1);
+}
+
+export function LireImagesDossiers() {
+  return window['go']['app']['App']['LireImagesDossiers']();
 }
 
 export function LireNiveaux(arg1) {

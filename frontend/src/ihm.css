@@ -674,8 +674,35 @@
 .dossiers-barre .perso-rename{width:280px;margin:0}
 .dossiers-barre .fil,.dossiers-barre .fil .ic{display:inline-flex;align-items:center;gap:7px}
 .dossiers-barre .ic{width:16px;height:16px}
-.dossier-carte{min-height:280px;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border:1px solid rgba(255,255,255,.14);border-radius:18px;background:rgba(255,255,255,.05);color:inherit;font:inherit;cursor:pointer}
+.dossier-carte{position:relative;min-height:280px;align-self:stretch;display:flex;flex-direction:column;border:1px solid rgba(255,255,255,.14);border-radius:18px;background:rgba(255,255,255,.05);cursor:pointer;overflow:hidden}
 .dossier-carte:hover{border-color:var(--accent)}
-.dossier-carte .ic{width:72px;height:72px;color:var(--accent)}
+.dos-vis{position:relative;flex:1;min-height:180px;display:grid;place-items:center;overflow:hidden}
+.dos-vis > img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.dos-vis > .ic{width:72px;height:72px;color:var(--accent)}
+.dos-marque{position:absolute;right:10px;bottom:10px;width:40px;height:40px;border-radius:10px;background:rgba(10,8,24,.7);color:#fff;display:grid;place-items:center}
+.dos-marque .ic{width:22px;height:22px}
+.dos-txt{display:flex;flex-direction:column;gap:4px;padding:14px;text-align:center}
+.dos-outils{position:absolute;top:10px;left:10px;display:flex;gap:6px}
+.dossiers-barre .vue-seg{margin-left:auto}
+/* Vue liste : memes cartes, en rangees */
+.perso-grille.liste{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+.perso-grille.liste > .dropzone{min-height:0;flex-direction:row;gap:12px;padding:12px}
+.perso-grille.liste > .dropzone small{display:none}
+.perso-grille.liste .dossier-carte{min-height:0;flex-direction:row;align-items:center;flex:none}
+.perso-grille.liste .dos-vis{flex:none;width:64px;height:64px;min-height:0}
+.perso-grille.liste .dos-vis > .ic{width:32px;height:32px}
+.perso-grille.liste .dos-marque{width:24px;height:24px;right:3px;bottom:3px;border-radius:6px}
+.perso-grille.liste .dos-marque .ic{width:14px;height:14px}
+.perso-grille.liste .dos-txt{flex:1;text-align:left;padding:8px 14px}
+.perso-grille.liste .dos-outils{position:static;padding-right:12px}
+.perso-grille.liste .ep-card.perso{display:flex;flex-direction:row;align-items:center;flex:none;gap:12px;min-height:72px;padding-right:12px}
+.perso-grille.liste .ep-card.perso .ep-vis-wrap{flex:none;width:72px;height:72px;position:relative}
+.perso-grille.liste .ep-card.perso .ep-vis{width:72px;height:72px;aspect-ratio:auto}
+.perso-grille.liste .ep-card.perso .ep-vis img{width:100%;height:100%;object-fit:cover}
+.perso-grille.liste .ep-card.perso .ep-duree,.perso-grille.liste .ep-card.perso .ep-date{display:none}
+.perso-grille.liste .ep-card.perso .ep-play{position:absolute;inset:0;margin:auto;width:32px;height:32px}
+.perso-grille.liste .ep-card.perso .ep-txt{order:0;flex:1;min-width:0;padding:6px 0}
+.perso-grille.liste .ep-card.perso .ep-pied{order:1;flex:none;margin:0;padding:0;border:0}
+.perso-grille.liste .ep-card.perso .perso-tools{order:2;position:static;flex:none}
 .ep-card.perso.coche{outline:3px solid var(--accent);outline-offset:2px}
 .perso-grille .ep-card.perso .perso-tools{opacity:1}
