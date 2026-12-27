@@ -38,7 +38,10 @@ func TestDossiersImbriques(t *testing.T) {
 	}
 
 	// Aller-retour par le format binaire de la boite : la profondeur est gardee.
-	lu := playlist.BuildTree(playlist.SerialiserArbreV2(publie, nil))
+	lu, err := playlist.BuildTree(playlist.SerialiserArbreV2(publie, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
 	b, _ := json.Marshal(lu)
 	if !strings.Contains(string(b), `"title":"Histoire"`) {
 		t.Errorf("histoire perdue apres serialisation : %s", b)
