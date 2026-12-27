@@ -329,8 +329,8 @@ export async function monterIHM(app) {
       const a = await chargerTravailBoite(b.mac);
       for (const cat of (a || [])) {
         if (!Array.isArray(cat.child)) continue;
-        for (const sn of cat.child) {
-          if (Array.isArray(sn.child) && sn._src && sn._srcId) {
+        for (const sn of tousLesDossiers(cat)) {
+          if (sn._src && sn._srcId) {
             // Sequentiel (await) : une seule ecriture de suivis-<mac>.json a la
             // fois (le backend serialise aussi via muSuivis, ceinture-bretelles).
             try { await EnregistrerSuivi(b.mac, sn.uuid, sn._src, sn._srcId, sn._srcImg || '', sn._titre || sn.title || ''); } catch (_) {}
@@ -976,9 +976,33 @@ export async function monterIHM(app) {
     // l'IHM, pas encore poussee -> a utiliser avant l'image de la boite.
     return arbre.filter((c) => Array.isArray(c.child)).map((c) => ({ uuid: c.uuid, title: c._titre || c.title, img: c._img || '' }));
   }
+  // Dossiers (et series) d'un conteneur, a toute profondeur.
+  function tousLesDossiers(n, out = []) {
+    for (const c of n.child || []) if (Array.isArray(c.child)) { out.push(c); tousLesDossiers(c, out); }
+    return out;
+  }
   function trouverSerie(arbre, serieUUID) {
-    for (const cat of arbre) if (Array.isArray(cat.child)) for (const sn of cat.child) if (sn.uuid === serieUUID) return sn;
+    for (const cat of arbre) { const sn = tousLesDossiers(cat).find((d) => d.uuid === serieUUID); if (sn) return sn; }
     return null;
+  }
+  const contientUUID = (ns, uuid) => ns.some((n) => n.uuid === uuid || (Array.isArray(n.child) && contientUUID(n.child, uuid)));
+  // Retire une histoire ou qu'elle soit rangee : ajout en attente -> retrait
+  // immediat ; deja sur la boite -> marquee _rem.
+  function retirerFeuille(arbre, uuid) {
+    const walk = (n, parent) => {
+      for (let i = 0; i < n.child.length; i++) {
+        const c = n.child[i];
+        if (Array.isArray(c.child)) { if (walk(c, n)) return true; continue; }
+        if (c.uuid !== uuid) continue;
+        if (!c._new) { c._rem = true; return true; }
+        n.child.splice(i, 1);
+        // Serie neuve du catalogue devenue vide : retiree aussi.
+        if (parent && n._new && !n._dossier && n.child.length === 0) parent.child.splice(parent.child.indexOf(n), 1);
+        return true;
+      }
+      return false;
+    };
+    return arbre.some((cat) => Array.isArray(cat.child) && walk(cat, null));
   }
   // Insere une feuille episode sous son noeud serie (cree si besoin sous categorie).
   function insererEpisode(arbre, serie, ep, categorieUUID) {
@@ -999,7 +1023,7 @@ export async function monterIHM(app) {
     if (!sn._srcId && serie.id) sn._srcId = serie.id;
     if (!sn._srcImg && serie.image) sn._srcImg = serie.image;
     if (!Array.isArray(sn.child)) sn.child = [];
-    if (!sn.child.some((x) => x.uuid === ep.uuid)) {
+    if (!contientUUID(arbre, ep.uuid)) {
       sn.child.push({ uuid: ep.uuid, title: ep.title, add_time: Math.floor(Date.now() / 1000), _new: true });
     }
     return true;
@@ -1101,27 +1125,7 @@ export async function monterIHM(app) {
   // IMMEDIAT du travail (et de la serie neuve devenue vide) ; si elle est deja
   // sur la boite, on la marque _rem (elle passera "a supprimer" a la synchro).
   function supprimerEpisode(uuid) {
-    return modifierTravail(box().mac, (a) => {
-      let fait = false;
-      for (let ci = 0; ci < a.length && !fait; ci++) {
-        const cat = a[ci];
-        if (!Array.isArray(cat.child)) continue;
-        for (let si = 0; si < cat.child.length && !fait; si++) {
-          const sn = cat.child[si];
-          if (!Array.isArray(sn.child)) continue;
-          const ei = sn.child.findIndex((e) => e.uuid === uuid);
-          if (ei < 0) continue;
-          if (sn.child[ei]._new || sn._new || cat._new) {
-            sn.child.splice(ei, 1);                                  // ajout en attente -> retrait
-            if (sn._new && sn.child.length === 0) cat.child.splice(si, 1); // serie neuve vide
-          } else {
-            sn.child[ei]._rem = true;                               // sur la boite -> a supprimer
-          }
-          fait = true;
-        }
-      }
-      return fait;
-    });
+    return modifierTravail(box().mac, (a) => retirerFeuille(a, uuid));
   }
 
   // annulerSuppression : retire le drapeau _rem d'une histoire (repasse "sur la boite").
@@ -1647,30 +1651,17 @@ export async function monterIHM(app) {
       const cat = a.find((c) => c.uuid === catUUID);
       if (!cat) return false;
       if (!Array.isArray(cat.child)) cat.child = [];
-      if (!cat.child.some((x) => x.uuid === h.uuid)) {
+      if (!contientUUID(a, h.uuid)) {
         cat.child.push({ uuid: h.uuid, title: h.titre, add_time: Math.floor(Date.now() / 1000), _new: true });
       }
     });
     if (!fait) return;
     await chargerPerso();
   }
-  // Retrait d'une feuille perso (1 niveau : directement sous une categorie).
-  // _new -> retrait immediat ; deja sur la boite -> marquee _rem (a supprimer).
+  // Retrait d'une histoire perso, a la racine d'une categorie ou dans un dossier.
   async function retirerPersoArbre(uuid) {
     const mac = box().mac; if (!mac) return false;
-    return modifierTravail(mac, (a) => {
-      let fait = false;
-      for (let ci = 0; ci < a.length && !fait; ci++) {
-        const cat = a[ci];
-        if (!Array.isArray(cat.child)) continue;
-        const li = cat.child.findIndex((n) => n.uuid === uuid && !Array.isArray(n.child));
-        if (li < 0) continue;
-        if (cat.child[li]._new || cat._new) cat.child.splice(li, 1);
-        else cat.child[li]._rem = true;
-        fait = true;
-      }
-      return fait;
-    });
+    return modifierTravail(mac, (a) => retirerFeuille(a, uuid));
   }
   // Fichiers laches sur la zone perso (drop natif Wails) : le backend a importe,
   // on rafraichit la liste ; on signale seulement un echec total.

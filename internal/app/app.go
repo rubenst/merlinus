@@ -418,7 +418,7 @@ func (a *App) EtatsBoite(mac string) EtatsUUID {
 						}
 					}
 					if w.Child != nil {
-						walk(*w.Child, n, r)
+						walk(*w.Child, n && !w.Dossier, r)
 					}
 				}
 			}
@@ -676,7 +676,7 @@ func (a *App) EstimationStockage(mac string) EstimationStockage {
 					ajout += s
 				}
 			}
-			walk(*n.Child, estNew, estRem)
+			walk(*n.Child, estNew && !n.Dossier, estRem)
 		}
 	}
 	walk(travail, false, false)
@@ -839,7 +839,7 @@ func (a *App) NouveautesAccueil(mac string) []SerieNouveaute {
 							presents[n.UUID] = true
 						}
 					} else {
-						walk(*n.Child, nw)
+						walk(*n.Child, nw && !n.Dossier)
 					}
 				}
 			}

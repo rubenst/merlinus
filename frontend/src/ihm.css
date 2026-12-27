@@ -416,7 +416,7 @@
    .bt-node). S'applique aux categories, series et stations radio. */
 .bt-node.bt-gap-before{margin-top:52px}
 .bt-node.bt-gap-after{margin-bottom:52px}
-.bt-cat.dropinto{box-shadow:inset 0 0 0 2px var(--accent)}
+.bt-cat.dropinto,.bt-serie.dropinto > .bt-row{box-shadow:inset 0 0 0 2px var(--accent)}
 
 /* Boîte */
 .box-grid{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:22px;margin-top:26px;align-items:start}

@@ -30,10 +30,11 @@ type wNode struct {
 	LimitTime *uint32  `json:"limit_time"`
 	Favorite  int      `json:"favorite"`
 	Webradio  int      `json:"webradio"`
-	Titre     *string  `json:"_titre"` // renommage
-	Rem       bool     `json:"_rem"`   // marque a retirer (cascade)
-	New       bool     `json:"_new"`   // cree localement
-	Img       string   `json:"_img"`   // illustration (data URL) a pousser
+	Titre     *string  `json:"_titre"`   // renommage
+	Rem       bool     `json:"_rem"`     // marque a retirer (cascade)
+	New       bool     `json:"_new"`     // cree localement
+	Img       string   `json:"_img"`     // illustration (data URL) a pousser
+	Dossier   bool     `json:"_dossier"` // categorie ou dossier cree a la main
 }
 
 // imgUpload : une illustration a televerser sous {uuid}.jpg.
@@ -68,14 +69,12 @@ func reconcilierLocal(travail []wNode) ([]*playlist.Node, []imgUpload, map[strin
 	var nouveaux []string
 	retirees := map[string]bool{}
 
-	var conv func(w wNode) (*playlist.Node, error)
-	conv = func(w wNode) (*playlist.Node, error) {
+	// niveau : 1 = categorie, 2 et plus = dossier ou histoire.
+	var conv func(w wNode, niveau int, sousRadio bool) (*playlist.Node, error)
+	conv = func(w wNode, niveau int, sousRadio bool) (*playlist.Node, error) {
 		if w.Rem {
 			feuillesSous(w, retirees) // retrait intentionnel (cascade)
 			return nil, nil
-		}
-		if w.New {
-			nouveaux = append(nouveaux, w.UUID) // media/illustration a televerser (verifie a la publication)
 		}
 		n := &playlist.Node{
 			UUID: w.UUID, Title: titreTravail(w),
@@ -85,7 +84,7 @@ func reconcilierLocal(travail []wNode) ([]*playlist.Node, []imgUpload, map[strin
 		if w.Child != nil { // conteneur (meme vide) -> child present
 			kids := []*playlist.Node{}
 			for _, c := range *w.Child {
-				cn, err := conv(c)
+				cn, err := conv(c, niveau+1, sousRadio || w.Webradio != 0)
 				if err != nil {
 					return nil, err
 				}
@@ -94,6 +93,17 @@ func reconcilierLocal(travail []wNode) ([]*playlist.Node, []imgUpload, map[strin
 				}
 			}
 			n.Children = kids
+			// Un dossier sans rien dedans n'est pas publie (hors categories et
+			// stations radio, vides par construction).
+			if niveau > 1 && len(kids) == 0 && !sousRadio && w.Webradio == 0 {
+				if !w.New {
+					retirees[w.UUID] = true
+				}
+				return nil, nil
+			}
+		}
+		if w.New {
+			nouveaux = append(nouveaux, w.UUID) // media/illustration a televerser (verifie a la publication)
 		}
 		if w.Img != "" {
 			data, err := library.JPEG128DepuisDataURL(w.Img)
@@ -110,7 +120,7 @@ func reconcilierLocal(travail []wNode) ([]*playlist.Node, []imgUpload, map[strin
 		if playlist.EstCategorieSysteme(titreTravail(w)) {
 			continue // les categories systeme sont reinjectees depuis la boite
 		}
-		n, err := conv(w)
+		n, err := conv(w, 1, false)
 		if err != nil {
 			return nil, nil, nil, nil, err
 		}
