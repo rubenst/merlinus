@@ -29,6 +29,8 @@ export function DemarrerVeille():Promise<void>;
 
 export function DernieresEcoutes(arg1:string,arg2:number):Promise<app.DernieresEcoutes>;
 
+export function DetecterEffacement(arg1:string):Promise<Array<string>>;
+
 export function EditionsEnAttente(arg1:string):Promise<boolean>;
 
 export function EjecterBoite(arg1:string):Promise<void>;
@@ -48,6 +50,8 @@ export function EtatBoite():Promise<app.EtatConnexion>;
 export function EtatSauvegarde(arg1:string):Promise<app.EtatSauvegarde>;
 
 export function EtatsBoite(arg1:string):Promise<app.EtatsUUID>;
+
+export function IgnorerEffacement(arg1:string,arg2:Array<string>):Promise<void>;
 
 export function ImporterHistoirePerso():Promise<Array<app.HistoirePerso>>;
 

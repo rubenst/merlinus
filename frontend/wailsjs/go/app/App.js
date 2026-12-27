@@ -50,6 +50,10 @@ export function DernieresEcoutes(arg1, arg2) {
   return window['go']['app']['App']['DernieresEcoutes'](arg1, arg2);
 }
 
+export function DetecterEffacement(arg1) {
+  return window['go']['app']['App']['DetecterEffacement'](arg1);
+}
+
 export function EditionsEnAttente(arg1) {
   return window['go']['app']['App']['EditionsEnAttente'](arg1);
 }
@@ -88,6 +92,10 @@ export function EtatSauvegarde(arg1) {
 
 export function EtatsBoite(arg1) {
   return window['go']['app']['App']['EtatsBoite'](arg1);
+}
+
+export function IgnorerEffacement(arg1, arg2) {
+  return window['go']['app']['App']['IgnorerEffacement'](arg1, arg2);
 }
 
 export function ImporterHistoirePerso() {

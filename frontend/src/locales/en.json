@@ -330,5 +330,7 @@
   "ihm_recup_perdus": "With no file on this computer: {n}.",
   "ihm_groupe_boite": "Add group to the box",
   "ihm_groupe_ajoute": "Stories added to the folder: {n}. Sync from the Box tab.",
-  "ihm_groupe_deja": "This whole group is already in the box tree."
+  "ihm_groupe_deja": "This whole group is already in the box tree.",
+  "ihm_efface_alerte": "Stories erased from the box since the last sync: {n}.",
+  "ihm_efface_ignorer": "Ignore"
 }

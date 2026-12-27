@@ -1876,6 +1876,7 @@ func (a *App) persister(mac string, arbre []*playlist.Node, rapport playlist.Rep
 	if err != nil {
 		return err
 	}
+	memoriserEffacement(mac, arbre) // relecture apres l'application officielle
 	if err := store.Save(ficArbre(mac), arbreJSON); err != nil {
 		return err
 	}

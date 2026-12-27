@@ -276,6 +276,67 @@ func (a *App) recupererContenu(c *device.Client, mac string) (Recuperation, erro
 	return res, err
 }
 
+func ficIgnores(mac string) string { return dirCacheBoite(mac) + "/effacements-ignores.json" }
+
+func lireIgnores(mac string) map[string]bool {
+	m := map[string]bool{}
+	if d, err := store.Load(ficIgnores(mac)); err == nil {
+		_ = json.Unmarshal(d, &m)
+	}
+	return m
+}
+
+// DetecterEffacement liste les histoires que Merlinus avait envoyees et qui ne
+// sont plus sur la boite, hors celles deja ignorees. Lecture seule ; boite
+// occupee, absente ou autre : liste vide (on reessaiera a la prochaine connexion).
+func (a *App) DetecterEffacement(mac string) []string {
+	out := []string{}
+	_ = a.sonderBoite(mac, func(c *device.Client) error {
+		l, err := a.histoiresEffacees(c, mac)
+		if err == nil {
+			out = l
+		}
+		return err
+	})
+	return out
+}
+
+func (a *App) histoiresEffacees(c *device.Client, mac string) ([]string, error) {
+	items, _, err := a.lirePlaylistBoite(c)
+	if err != nil {
+		return nil, err
+	}
+	reel, err := playlist.BuildTree(items)
+	if err != nil {
+		return nil, err
+	}
+	garder := func(f noeud, _ bool) noeud { return f }
+	connu := completer(lireArbreNoeuds(ficArbre(mac)), lireArbreNoeuds(ficReference(mac)), garder)
+	ignores := lireIgnores(mac)
+	out := []string{}
+	completer(versNoeuds(reel), connu, func(f noeud, radio bool) noeud {
+		if u := texte(f, "uuid"); !radio && !ignores[u] {
+			out = append(out, u)
+		}
+		return f
+	})
+	return out, nil
+}
+
+// IgnorerEffacement : ne plus signaler ces histoires. Elles restent
+// recuperables par le bouton de la page Boite.
+func (a *App) IgnorerEffacement(mac string, uuids []string) error {
+	m := lireIgnores(mac)
+	for _, u := range uuids {
+		m[u] = true
+	}
+	d, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	return store.Save(ficIgnores(mac), d)
+}
+
 // retraitsDemandes : uuid marques a retirer dans l'arbre de travail (cascade).
 func retraitsDemandes(travailJSON []byte) map[string]bool {
 	var l []wNode

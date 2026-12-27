@@ -55,6 +55,16 @@ func TestRecupererApresApplicationOfficielle(t *testing.T) {
 		delete(b.fichiers, u+".mp3")
 		delete(b.fichiers, u+".jpg")
 	}
+	effacees, err := a.histoiresEffacees(b.connecter(), mac)
+	if err != nil || len(effacees) != 2 {
+		t.Fatalf("effacees : %v (%v)", effacees, err)
+	}
+	if err := a.IgnorerEffacement(mac, effacees[:1]); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := a.histoiresEffacees(b.connecter(), mac); len(l) != 1 {
+		t.Fatalf("apres ignorer : %v", l)
+	}
 	res, err := a.recupererContenu(b.connecter(), mac)
 	if err != nil {
 		t.Fatal(err)

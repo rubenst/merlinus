@@ -330,5 +330,7 @@
   "ihm_recup_perdus": "Sans fichier sur cet ordinateur : {n}.",
   "ihm_groupe_boite": "Ajouter le groupe à la boîte",
   "ihm_groupe_ajoute": "Histoires ajoutées au dossier : {n}. Synchronise depuis l'onglet Boîte.",
-  "ihm_groupe_deja": "Tout ce groupe est déjà dans l'arbre de la boîte."
+  "ihm_groupe_deja": "Tout ce groupe est déjà dans l'arbre de la boîte.",
+  "ihm_efface_alerte": "Histoires effacées de la boîte depuis le dernier envoi : {n}.",
+  "ihm_efface_ignorer": "Ignorer"
 }

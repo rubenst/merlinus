@@ -15,7 +15,7 @@ import { fmtOctets, fmtDuree } from './format.js';
 import { creerVueArbre, uuidV4 as nouvelUUID } from './arbreboite.js';
 import { creerDecouverte } from './decouverte.js';
 
-import { EtatBoite, CatalogueInitial, RechercheCatalogue, EpisodesSerie, Internet, ArbreBoite, ArbreTravail, EnregistrerArbreTravail, Boites, NommerBoite, DemarrerVeille, PublierEditions, DefinirWifi, DefinirHoraires, LireHoraires, LireFavoris, LireEcoutes, RegleHeure, DernieresEcoutes, EjecterBoite, EtatSauvegarde, RestaurerBoite, RetirerBoite, SupprimerBoite, TelechargerEpisode, TelechargerImageSerie, EtatsBoite, EditionsEnAttente, EstimationStockage, LireStockage, TaillesArbre, EnregistrerSuivi, NouveautesAccueil, ImporterHistoirePerso, ListerHistoiresPerso, SupprimerHistoirePerso, DefinirIllustrationPerso, RenommerHistoirePerso, DefinirGroupePerso, RecupererContenu, VerifierMiseAJour, JournaliserIHM } from '../wailsjs/go/app/App';
+import { EtatBoite, CatalogueInitial, RechercheCatalogue, EpisodesSerie, Internet, ArbreBoite, ArbreTravail, EnregistrerArbreTravail, Boites, NommerBoite, DemarrerVeille, PublierEditions, DefinirWifi, DefinirHoraires, LireHoraires, LireFavoris, LireEcoutes, RegleHeure, DernieresEcoutes, EjecterBoite, EtatSauvegarde, RestaurerBoite, RetirerBoite, SupprimerBoite, TelechargerEpisode, TelechargerImageSerie, EtatsBoite, EditionsEnAttente, EstimationStockage, LireStockage, TaillesArbre, EnregistrerSuivi, NouveautesAccueil, ImporterHistoirePerso, ListerHistoiresPerso, SupprimerHistoirePerso, DefinirIllustrationPerso, RenommerHistoirePerso, DefinirGroupePerso, RecupererContenu, DetecterEffacement, IgnorerEffacement, VerifierMiseAJour, JournaliserIHM } from '../wailsjs/go/app/App';
 import { EventsOn, BrowserOpenURL } from '../wailsjs/runtime/runtime';
 import { creerListeVirtuelle } from './vliste.js';
 import { creerLecteur, fmtTemps } from './lecteur.js';
@@ -1794,11 +1794,35 @@ export async function monterIHM(app) {
 
   // ---- Synchro (retour visuel seulement, pas de metier) ----
   const syncMsg = q('#syncMsg');
+  // A la connexion : avertit si la boite ne contient plus tout ce que Merlinus
+  // y avait envoye (synchro de l'application officielle).
+  let alerte = null;
+  function fermerAlerte() { if (alerte) { alerte.remove(); alerte = null; } }
+  async function signalerEffacement(b) {
+    let uuids = [];
+    try { uuids = (await DetecterEffacement(b.mac)) || []; } catch (_) { return; }
+    fermerAlerte();
+    if (!uuids.length || b !== box()) return;
+    alerte = document.createElement('div');
+    alerte.className = 'alerte-efface'; alerte.setAttribute('role', 'alert');
+    alerte.innerHTML = '<span>' + t('ihm_efface_alerte', { n: uuids.length }) + '</span>'
+      + '<button type="button" class="opt-btn" data-a="recup">' + t('ihm_recup') + '</button>'
+      + '<button type="button" class="opt-btn" data-a="ignorer">' + t('ihm_efface_ignorer') + '</button>';
+    alerte.addEventListener('click', async (e) => {
+      const act = e.target.closest('[data-a]'); if (!act) return;
+      if (b !== box() || syncEnCours || ajoutEnCours) return;
+      fermerAlerte();
+      if (act.getAttribute('data-a') === 'recup') { show('boite'); await recupererContenu(); return; }
+      try { await IgnorerEffacement(b.mac, uuids); } catch (_) { /* reaffichee a la prochaine connexion */ }
+    });
+    (q('#boxCats').closest('.ihm-root') || app).appendChild(alerte);
+  }
   // Recuperation apres l'application officielle : le backend relit la boite et
   // remet le contenu manquant dans le travail ; la synchro reste a lancer.
   async function recupererContenu() {
     const b = box(); const bouton = q('#recupBtn');
     if (!b || !b.mac || syncEnCours || ajoutEnCours) return;
+    fermerAlerte();
     syncEnCours = true; majEtatBoutons(); bouton.disabled = true;
     app.classList.add('sync-lock'); q('#boxCats').classList.add('tree-lock');
     afficheMsg(t('ihm_recup_ing'), '');
@@ -2248,7 +2272,7 @@ export async function monterIHM(app) {
       // Transition deconnecte -> connecte : lectures SEQUENTIELLES. Lancees en
       // parallele, horaires et favoris se disputaient le verrou de connexion
       // (TryLock) et le perdant abandonnait : les favoris n'etaient jamais lus.
-      if (now && !was) { (async () => { await reglerHeureBoite(b); await chargerHorairesBoite(b); await chargerStockageBoite(b); await chargerFavorisBoite(b); await chargerEcoutesBoite(b); })(); }
+      if (now && !was) { (async () => { await reglerHeureBoite(b); await chargerHorairesBoite(b); await chargerStockageBoite(b); await chargerFavorisBoite(b); await chargerEcoutesBoite(b); await signalerEffacement(b); })(); }
     });
     // Repli best-effort UNIQUEMENT si le MAC est indisponible (op30 muet) : on
     // marque l'active connectée. Si le MAC est present mais ne correspond a
