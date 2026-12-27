@@ -87,6 +87,9 @@ func completer(cible, source []noeud, copie func(feuille noeud, radio bool) noeu
 		radio = radio || vrai(n, "webradio")
 		kids := enfants(n)
 		if len(kids) == 0 && niveau > 1 {
+			if idx[texte(n, "uuid")] != nil {
+				return nil // deja la, seulement rangee ailleurs
+			}
 			return copie(n, radio)
 		}
 		c := noeud{}
@@ -99,7 +102,7 @@ func completer(cible, source []noeud, copie func(feuille noeud, radio bool) noeu
 				l = append(l, x)
 			}
 		}
-		if len(l) == 0 && niveau > 1 && !radio {
+		if len(l) == 0 && (niveau > 1 || len(kids) > 0) && !radio {
 			return nil
 		}
 		c["child"] = l
@@ -335,6 +338,22 @@ func (a *App) IgnorerEffacement(mac string, uuids []string) error {
 		return err
 	}
 	return store.Save(ficIgnores(mac), d)
+}
+
+func ficNiveaux(mac string) string { return dirCacheBoite(mac) + "/niveaux.json" }
+
+// LireNiveaux / EnregistrerNiveaux : classement choisi pour la boite (un ou deux
+// niveaux) et dossiers retires a un niveau, au format de l'interface.
+func (a *App) LireNiveaux(mac string) string {
+	d, err := store.Load(ficNiveaux(mac))
+	if err != nil {
+		return ""
+	}
+	return string(d)
+}
+
+func (a *App) EnregistrerNiveaux(mac, contenu string) error {
+	return store.Save(ficNiveaux(mac), []byte(contenu))
 }
 
 // retraitsDemandes : uuid marques a retirer dans l'arbre de travail (cascade).

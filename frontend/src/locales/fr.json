@@ -333,5 +333,8 @@
   "ihm_groupe_deja": "Tout ce groupe est déjà dans l'arbre de la boîte.",
   "ihm_efface_alerte": "Histoires effacées de la boîte depuis le dernier envoi : {n}.",
   "ihm_efface_ignorer": "Ignorer",
-  "ihm_groupe_nouvelle_cat": "Nouvelle catégorie « {nom} »"
+  "ihm_groupe_nouvelle_cat": "Nouvelle catégorie « {nom} »",
+  "ihm_niveaux_un": "À un niveau",
+  "ihm_niveaux_deux": "À deux niveaux",
+  "ihm_niveaux_synchro": "Classement modifié. Synchronise pour l'appliquer à la boîte."
 }

@@ -37,6 +37,8 @@ export function EjecterBoite(arg1:string):Promise<void>;
 
 export function EnregistrerArbreTravail(arg1:string,arg2:string):Promise<void>;
 
+export function EnregistrerNiveaux(arg1:string,arg2:string):Promise<void>;
+
 export function EnregistrerSuivi(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string,arg6:string):Promise<void>;
 
 export function EpisodesSerie(arg1:string,arg2:string):Promise<itunes.Feed>;
@@ -64,6 +66,8 @@ export function LireEcoutes(arg1:string):Promise<boolean>;
 export function LireFavoris(arg1:string):Promise<Array<string>>;
 
 export function LireHoraires(arg1:string):Promise<device.Horaires>;
+
+export function LireNiveaux(arg1:string):Promise<string>;
 
 export function LireStockage(arg1:string):Promise<app.Stockage>;
 

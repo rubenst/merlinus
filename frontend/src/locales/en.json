@@ -333,5 +333,8 @@
   "ihm_groupe_deja": "This whole group is already in the box tree.",
   "ihm_efface_alerte": "Stories erased from the box since the last sync: {n}.",
   "ihm_efface_ignorer": "Ignore",
-  "ihm_groupe_nouvelle_cat": "New category “{nom}”"
+  "ihm_groupe_nouvelle_cat": "New category “{nom}”",
+  "ihm_niveaux_un": "One level",
+  "ihm_niveaux_deux": "Two levels",
+  "ihm_niveaux_synchro": "Layout changed. Sync to apply it to the box."
 }

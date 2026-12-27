@@ -75,6 +75,9 @@ function tagsConteneur(node) {
 // Categorie (1), dossier (2), sous-dossier (3).
 const NIVEAU_MAX_DOSSIER = 3;
 
+// unNiveau : classement a un niveau (pas de bouton "nouveau dossier").
+let unNiveau = false;
+
 // creerVueArbre monte la vue dans host et gere l'interactivite.
 // opts : { host, onChange? }
 export function creerVueArbre(opts) {
@@ -290,7 +293,7 @@ export function creerVueArbre(opts) {
           + tagsConteneur(node)
           + (node.webradio ? '' : '<span class="bt-cnt">' + plur(nb, 'ihm_arbre_hist_un', 'ihm_arbre_hist_n') + '</span>')
           + tailleSpan(node)
-          + (!rem && !node.webradio && level < NIVEAU_MAX_DOSSIER ? boutonDossier(path) : '')
+          + (!rem && !node.webradio && level < NIVEAU_MAX_DOSSIER && !unNiveau ? boutonDossier(path) : '')
           + (!ancRem && (level === 1 || !node.webradio) ? boutonRenommer(path) : '')
           + (ancRem ? '<span class="bt-badge rem">' + t('ihm_arbre_a_retirer') + '</span>' : boutonRem(path, rem));
       const dnd = ' data-dnd="' + path + '"';
@@ -622,6 +625,7 @@ export function creerVueArbre(opts) {
   }
 
   return {
+    setUnNiveau(v) { unNiveau = !!v; },
     charger(nodes, mac) { gen++; arbre = Array.isArray(nodes) ? nodes : []; macBoite = mac || ''; imagesEchec.clear(); render(); },
     // setTailles : injecte la carte uuid -> octets (inventaire boite + ajouts) et re-rend.
     setTailles(map) { tailles = map || {}; render(); },

@@ -14,8 +14,9 @@ import { barreStockage, esc, escAttr, imgCat, icone, PAL, msgErreur } from './co
 import { fmtOctets, fmtDuree } from './format.js';
 import { creerVueArbre, uuidV4 as nouvelUUID } from './arbreboite.js';
 import { creerDecouverte } from './decouverte.js';
+import { aplatir, retablir, categorieDe } from './niveaux.js';
 
-import { EtatBoite, CatalogueInitial, RechercheCatalogue, EpisodesSerie, Internet, ArbreBoite, ArbreTravail, EnregistrerArbreTravail, Boites, NommerBoite, DemarrerVeille, PublierEditions, DefinirWifi, DefinirHoraires, LireHoraires, LireFavoris, LireEcoutes, RegleHeure, DernieresEcoutes, EjecterBoite, EtatSauvegarde, RestaurerBoite, RetirerBoite, SupprimerBoite, TelechargerEpisode, TelechargerImageSerie, EtatsBoite, EditionsEnAttente, EstimationStockage, LireStockage, TaillesArbre, EnregistrerSuivi, NouveautesAccueil, ImporterHistoirePerso, ListerHistoiresPerso, SupprimerHistoirePerso, DefinirIllustrationPerso, RenommerHistoirePerso, DefinirGroupePerso, RecupererContenu, DetecterEffacement, IgnorerEffacement, VerifierMiseAJour, JournaliserIHM } from '../wailsjs/go/app/App';
+import { EtatBoite, CatalogueInitial, RechercheCatalogue, EpisodesSerie, Internet, ArbreBoite, ArbreTravail, EnregistrerArbreTravail, Boites, NommerBoite, DemarrerVeille, PublierEditions, DefinirWifi, DefinirHoraires, LireHoraires, LireFavoris, LireEcoutes, RegleHeure, DernieresEcoutes, EjecterBoite, EtatSauvegarde, RestaurerBoite, RetirerBoite, SupprimerBoite, TelechargerEpisode, TelechargerImageSerie, EtatsBoite, EditionsEnAttente, EstimationStockage, LireStockage, TaillesArbre, EnregistrerSuivi, NouveautesAccueil, ImporterHistoirePerso, ListerHistoiresPerso, SupprimerHistoirePerso, DefinirIllustrationPerso, RenommerHistoirePerso, DefinirGroupePerso, RecupererContenu, DetecterEffacement, IgnorerEffacement, LireNiveaux, EnregistrerNiveaux, VerifierMiseAJour, JournaliserIHM } from '../wailsjs/go/app/App';
 import { EventsOn, BrowserOpenURL } from '../wailsjs/runtime/runtime';
 import { creerListeVirtuelle } from './vliste.js';
 import { creerLecteur, fmtTemps } from './lecteur.js';
@@ -206,6 +207,10 @@ function shell() {
           <div class="panel">
             <div class="cat-head"><h2>${t('ihm_boite_panel2_titre')}</h2></div>
             <p class="sub">${t('ihm_boite_panel2_sub')}</p>
+            <div class="filtres niveaux"><div class="seg">
+              <button type="button" data-niveaux="1" aria-pressed="false">${t('ihm_niveaux_un')}</button>
+              <button type="button" data-niveaux="2" aria-pressed="true">${t('ihm_niveaux_deux')}</button>
+            </div></div>
             <div id="boxCats"></div>
           </div>
         </div>
@@ -751,6 +756,10 @@ export async function monterIHM(app) {
       const nodes = await chargerTravailBoite(mac);
       if (gen !== genArbre) return; // un chargement plus recent l'emporte
       chargementEnCours = true;
+      const niv = await lireNiveaux(mac);
+      if (gen !== genArbre) return;
+      vueArbre.setUnNiveau(niv.niveaux === 1);
+      majChoixNiveaux(niv.niveaux);
       vueArbre.charger(nodes, mac);
       majCompteursBoite();
       chargementEnCours = false;
@@ -831,6 +840,7 @@ export async function monterIHM(app) {
       try {
         const a = await chargerTravailBoite(mac);
         fait = (await mutation(a)) !== false;
+        if (fait) await aplatirSiBesoin(mac, a);
         if (fait) await EnregistrerArbreTravail(mac, JSON.stringify(a));
       } finally {
         finAjout();
@@ -972,6 +982,53 @@ export async function monterIHM(app) {
     } catch (_) { /* ignore */ }
     return (await ArbreBoite(mac)) || []; // sans les categories systeme
   }
+  // Classement a un ou deux niveaux (comme l'application Merlin), par boite.
+  async function lireNiveaux(mac) {
+    let n = {};
+    try { n = JSON.parse((await LireNiveaux(mac)) || '{}') || {}; } catch (_) { /* reglage illisible : deux niveaux */ }
+    return { niveaux: n.niveaux === 1 ? 1 : 2, dossiers: Array.isArray(n.dossiers) ? n.dossiers : [] };
+  }
+  // Illustration d'un dossier avant de le retirer, pour pouvoir le recreer.
+  async function imageDossier(mac, n) {
+    if (n._img) return n._img;
+    try {
+      const r = await fetch('boiteimg/' + encodeURIComponent(mac) + '/' + encodeURIComponent(n.uuid));
+      const blob = r.ok ? await r.blob() : null;
+      if (blob && blob.type.startsWith('image/')) {
+        return await new Promise((ok, ko) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = ko; f.readAsDataURL(blob); });
+      }
+    } catch (_) { /* illustration generee a la place */ }
+    try { return await genererIllustration({ nom: n._titre || n.title, icone: ICONE_DEFAUT, couleur: COULEUR_DEFAUT }); } catch (_) { return ''; }
+  }
+  async function aplatirSiBesoin(mac, arbre) {
+    const niv = await lireNiveaux(mac);
+    if (niv.niveaux !== 1) return false;
+    if (!(await aplatir(arbre, niv.dossiers, (n) => imageDossier(mac, n)))) return false;
+    await EnregistrerNiveaux(mac, JSON.stringify(niv)); // les dossiers d'abord : jamais perdus
+    return true;
+  }
+  function majChoixNiveaux(actif) {
+    app.querySelectorAll('[data-niveaux]').forEach((b) => b.setAttribute('aria-pressed', String(+b.getAttribute('data-niveaux') === actif)));
+  }
+  async function choisirNiveaux(n) {
+    const b = box(); if (!b || !b.mac || syncEnCours || ajoutEnCours) return;
+    const mac = b.mac;
+    const niv = await lireNiveaux(mac);
+    if (niv.niveaux === n) return;
+    while (fileTravail) await fileTravail;
+    niv.niveaux = n;
+    await EnregistrerNiveaux(mac, JSON.stringify(niv));
+    let fait = false;
+    if (n === 1) {
+      fait = await modifierTravail(mac, (a) => aplatirSiBesoin(mac, a));
+    } else {
+      fait = await modifierTravail(mac, (a) => retablir(a, niv.dossiers));
+      await EnregistrerNiveaux(mac, JSON.stringify({ niveaux: 2, dossiers: [] }));
+    }
+    await chargerArbre(true);
+    afficheMsg(fait ? t('ihm_niveaux_synchro') : '', '');
+  }
+  app.querySelectorAll('[data-niveaux]').forEach((bt) => bt.addEventListener('click', () => choisirNiveaux(+bt.getAttribute('data-niveaux'))));
   // Categories editables (hors systeme) de l'arbre de travail.
   async function categoriesBoite(mac) {
     const arbre = await chargerTravailBoite(mac);
@@ -1109,6 +1166,9 @@ export async function monterIHM(app) {
     const arbre = await chargerTravailBoite(box().mac);
     const sn = trouverSerie(arbre, serie.uuid);
     if (sn) return true; // deja placee : insererEpisode la retrouvera
+    const niv = await lireNiveaux(box().mac);
+    const connue = niv.niveaux === 1 && categorieDe(niv.dossiers, serie.uuid);
+    if (connue && arbre.some((c) => c.uuid === connue)) return connue;
     const cats = arbre.filter((c) => Array.isArray(c.child)).map((c) => ({ uuid: c.uuid, title: c._titre || c.title }));
     return await choisirCategorie(cats, anchorEl); // uuid choisi, ou null si annule
   }
@@ -1849,6 +1909,9 @@ export async function monterIHM(app) {
       while (fileTravail) await fileTravail;
       arbreMac = null; // la vue en memoire ne doit plus ecraser le travail
       const r = await RecupererContenu(b.mac);
+      // La recuperation peut recreer des dossiers : revenir au classement choisi.
+      const brut = await ArbreTravail(b.mac);
+      if (brut) { const a = JSON.parse(brut); if (await aplatirSiBesoin(b.mac, a)) await EnregistrerArbreTravail(b.mac, JSON.stringify(a)); }
       afficheMsg(t(r.restaures ? 'ihm_recup_ok' : 'ihm_recup_rien', { n: r.restaures })
         + (r.perdus ? ' ' + t('ihm_recup_perdus', { n: r.perdus }) : ''), r.restaures ? 'ok' : '');
     } catch (e) {
