@@ -1,17 +1,22 @@
 name: Release
 
-# Declenche par un tag de version (ex : v1.0.0). Cree la release GitHub en
-# BROUILLON, puis compile un binaire par OS et le joint au brouillon ; on le
-# publie a la main apres verification des fichiers. macOS : app universelle
-# (Intel et Apple Silicon) livree en image disque (.dmg, glisser dans
-# Applications).
+# Declenche par un tag de version (ex : v1.0.0 ou espana-1.0.5-1). Cree la
+# release GitHub en brouillon si elle n'existe pas, puis compile un binaire par
+# OS. Le lancement manuel peut aussi completer une release deja publiee.
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*", "espana-*"]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Tag de la release a construire (ex. espana-1.0.5-1)"
+        required: true
+        type: string
 
 env:
   WAILS_VERSION: v2.17.0
+  RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
 
 permissions:
   contents: write
@@ -26,7 +31,12 @@ jobs:
       - name: Creer le brouillon
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --title "Merlinus $GITHUB_REF_NAME" --verify-tag
+        run: |
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "La release $RELEASE_TAG existe deja ; ses nouveaux binaires seront ajoutes."
+          else
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft --title "Merlinus $RELEASE_TAG" --verify-tag
+          fi
 
   release:
     name: release (${{ matrix.name }})
@@ -63,6 +73,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
 
       - name: Setup Node
         uses: actions/setup-node@v7
@@ -84,15 +96,17 @@ jobs:
         run: go install github.com/wailsapp/wails/v2/cmd/wails@${{ env.WAILS_VERSION }}
 
       # Version des binaires (Info.plist macOS, proprietes et manifeste Windows)
-      # = celle du tag. Format strict x.y.z : le manifeste Windows exige des
+      # = version semantique extraite du tag ; le manifeste Windows exige des
       # nombres (il y ajoute ".0").
       - name: Version depuis le tag
         shell: bash
         run: |
           node -e '
             const fs = require("fs");
-            const v = process.env.GITHUB_REF_NAME.replace(/^v/, "");
-            if (!/^\d+\.\d+\.\d+$/.test(v)) { console.error("tag hors format vX.Y.Z : " + v); process.exit(1); }
+            const tag = process.env.RELEASE_TAG;
+            const match = tag.match(/^(?:v|espana-)?(\d+\.\d+\.\d+)(?:-\d+)?$/);
+            if (!match) { console.error("tag hors format vX.Y.Z ou espana-X.Y.Z-N : " + tag); process.exit(1); }
+            const v = match[1];
             const j = JSON.parse(fs.readFileSync("wails.json", "utf8"));
             j.info.productVersion = v;
             fs.writeFileSync("wails.json", JSON.stringify(j, null, 2) + "\n");
@@ -129,4 +143,4 @@ jobs:
         run: |
           # gh n'est pas garanti sur toutes les images (ex. Linux ARM) : secours apt.
           command -v gh >/dev/null || { sudo apt-get update && sudo apt-get install -y gh; }
-          gh release upload "$GITHUB_REF_NAME" "${{ matrix.asset }}" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$RELEASE_TAG" "${{ matrix.asset }}" --repo "$GITHUB_REPOSITORY" --clobber
