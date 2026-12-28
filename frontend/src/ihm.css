@@ -826,5 +826,4 @@
 .arbre .dossier-carte .perso-tool svg{width:16px;height:16px}
 .arbre .dossier-carte .perso-tool.arme{background:var(--danger);color:#fff}
 .arbre .dossier-contenu{padding:4px 12px 8px}
-.arbre > .bt-creer{display:block}
 @media (max-width:760px){.arbre .dos-taille,.arbre .dos-cnt{display:none}}

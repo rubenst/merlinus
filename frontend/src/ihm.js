@@ -1740,7 +1740,9 @@ export async function monterIHM(app) {
       + '<button type="button" class="opt-btn" data-neuf="fin">' + t('ihm_dossier_annuler') + '</button>';
   }
   function barreDossiers() {
-    const outils = '<button type="button" class="opt-btn" data-importer' + (persoBusy ? ' disabled' : '') + '>' + icone('upload') + ' ' + t('ihm_perso_import') + '</button>'
+    const outils = nouveauDans === '' ? saisieDossier()
+      : '<button type="button" class="opt-btn" data-neuf="debut">' + icone('folder-plus') + ' ' + t('ihm_perso_dossier_nouveau') + '</button>'
+        + '<button type="button" class="opt-btn" data-importer' + (persoBusy ? ' disabled' : '') + '>' + icone('upload') + ' ' + t('ihm_perso_import') + '</button>'
         + (conversion ? '<button type="button" class="opt-btn" data-reduire' + (persoBusy ? ' disabled' : '') + '>' + icone('upload') + ' ' + t('ihm_perso_reduire') + '</button>' : '');
     const vue = (val, texte) => '<button type="button" data-vue="' + val + '" aria-pressed="' + ((val === 'liste') === vueListe) + '">' + texte + '</button>';
     const bascule = '<div class="seg vue-seg">' + vue('liste', t('ihm_vue_liste')) + vue('icones', t('ihm_vue_icones')) + '</div>';
@@ -2130,8 +2132,6 @@ export async function monterIHM(app) {
     wrap.innerHTML = barreDossiers() + '<div class="perso-grille liste racine arbre' + (vueListe ? '' : ' mosaique') + '">'
       + '<div class="ligne-racine">' + icone('folder') + ' ' + t('ihm_dossier_racine') + '</div>'
       + '<div class="arbre-contenu">' + contenu + '</div>'
-      + (cherche ? '' : nouveauDans === '' ? '<div class="dossiers-barre">' + saisieDossier() + '</div>'
-        : '<button type="button" class="bt-creer" data-neuf="debut">+ ' + t('ihm_perso_dossier_nouveau') + '</button>')
       + '</div>';
     if (cherche) { const c = q('#persoCherche'); c.focus(); c.setSelectionRange(c.value.length, c.value.length); }
     const ib = wrap.querySelector('#importBtn');
