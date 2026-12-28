@@ -1,12 +1,12 @@
 name: Release
 
-# Declenche par un tag de version (ex : v1.0.0 ou espana-1.0.5-1). Cree la
+# Declenche par un tag de version (ex : v1.0.0 ou morecatalogue+folders-1.0.5-2). Cree la
 # release GitHub en brouillon si elle n'existe pas, puis compile un binaire par
 # OS. Le lancement manuel peut aussi completer une release deja publiee.
 
 on:
   push:
-    tags: ["v*", "espana-*"]
+    tags: ["v*", "espana-*", "morecatalogue*"]
   workflow_dispatch:
     inputs:
       release_tag:
@@ -104,8 +104,8 @@ jobs:
           node -e '
             const fs = require("fs");
             const tag = process.env.RELEASE_TAG;
-            const match = tag.match(/^(?:v|espana-)?(\d+\.\d+\.\d+)(?:-\d+)?$/);
-            if (!match) { console.error("tag hors format vX.Y.Z ou espana-X.Y.Z-N : " + tag); process.exit(1); }
+            const match = tag.match(/^(?:v|espana-|morecatalogue\+folders-)?(\d+\.\d+\.\d+)(?:-\d+)?$/);
+            if (!match) { console.error("tag hors format vX.Y.Z espana-X.Y.Z-N ou morecatalogue+folders-X.Y.Z-N : " + tag); process.exit(1); }
             const v = match[1];
             const j = JSON.parse(fs.readFileSync("wails.json", "utf8"));
             j.info.productVersion = v;
