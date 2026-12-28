@@ -804,3 +804,27 @@
 .st-top b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .st-top span{color:var(--muted);font-variant-numeric:tabular-nums}
 .st-top .ec-barre{grid-column:1/-1}
+
+/* Mes histoires : meme esthetique que « Contenu par categorie » (onglet Boite) */
+.perso-grille.arbre{background:var(--panel);padding:16px 24px 24px}
+.arbre > .ligne-racine{background:none;border:0;padding:6px 0 8px;font-family:"Quicksand";font-weight:600;font-size:19px}
+.arbre > .arbre-contenu{padding:0}
+.arbre .bloc{background:var(--bg);border:1px solid var(--border);border-radius:18px;margin-top:8px;overflow:hidden}
+.arbre .dossier-carte,.arbre .dossier-carte:hover{margin:0;padding:10px 13px;background:none;border-radius:0;gap:10px}
+.arbre .dossier-carte:hover{background:var(--accent-soft)}
+.arbre .bloc.ouvert > .dossier-carte{border-bottom:1px solid var(--border)}
+.arbre .dos-chevron{width:20px;font-size:22px;color:var(--muted)}
+.arbre .dossier-carte:hover .dos-chevron{color:var(--accent)}
+.arbre .dos-type{display:none}
+.arbre .dos-vis,.arbre .dos-vis.sans-image{display:grid;place-items:center;width:45px;height:45px;border-radius:14px;background:var(--dos-fond);color:var(--dos)}
+.arbre .dos-vis img{width:100%;height:100%;object-fit:cover}
+.arbre .dos-txt b{font-family:"Quicksand";font-weight:600;font-size:14.5px;color:var(--text)}
+.arbre .dos-cnt{color:var(--muted);font-size:12.5px;font-weight:600;flex:0 0 auto}
+.arbre .dos-taille{color:var(--muted);font-size:11.5px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:8px;flex:0 0 auto}
+.arbre .dossier-carte .perso-tool{display:grid;place-items:center;color:var(--muted);border-radius:9px;flex:0 0 auto}
+.arbre .dossier-carte .perso-tool:hover{background:var(--accent);color:var(--on-accent)}
+.arbre .dossier-carte .perso-tool svg{width:16px;height:16px}
+.arbre .dossier-carte .perso-tool.arme{background:var(--danger);color:#fff}
+.arbre .dossier-contenu{padding:4px 12px 8px}
+.arbre > .bt-creer{display:block}
+@media (max-width:760px){.arbre .dos-taille,.arbre .dos-cnt{display:none}}
