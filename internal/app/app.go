@@ -1050,6 +1050,9 @@ func (a *App) publierEditions(c *device.Client, mac string) error {
 	travailJSON, _ := store.Load(ficTravail(mac))
 	memoriserEffacement(mac, reel) // avant que le cache ne soit remplace
 	demandes := retraitsDemandes(travailJSON)
+	// A comparer AVANT preparerArbre, qui regenere « Derniers ajouts » dans la
+	// playlist relue : chaque ajout passerait pour une modification externe.
+	modifiee := boiteModifieeExternement(mac, reel)
 	prep, err := preparerArbre(reel, travailJSON)
 	if err != nil {
 		return err
@@ -1157,7 +1160,7 @@ func (a *App) publierEditions(c *device.Client, mac string) error {
 	//     detecte. La passe complete est declenchee une premiere fois par boite
 	//     (marqueur absent), puis a chaque modification externe detectee :
 	//     sinon son cout serait paye a chaque publication.
-	dejaFaite, modifiee := verificationMediasFaite(mac), boiteModifieeExternement(mac, reel)
+	dejaFaite := verificationMediasFaite(mac)
 	complet := !dejaFaite || modifiee
 	sourceJPG := func(u string) string {
 		if store.Has(library.CheminIllustration(u)) {
