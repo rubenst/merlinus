@@ -380,5 +380,13 @@
   "ihm_ep_chercher": "Chercher un épisode",
   "ihm_ep_trouves": "{n} sur {total} épisodes",
   "ihm_src_tous": "Tous",
-  "prog_verif_boite": "Vérification des fichiers déjà sur la boîte"
+  "prog_verif_boite": "Vérification des fichiers déjà sur la boîte",
+  "ihm_stats_titre": "Statistiques d'écoute",
+  "ihm_stats_periode": "Sur les 7 derniers jours",
+  "ihm_stats_temps": "Temps d'écoute",
+  "ihm_stats_nb": "Écoutes",
+  "ihm_stats_entieres": "Écoutées en entier",
+  "ihm_stats_jours": "Jours avec écoute",
+  "ihm_stats_par_jour": "Minutes par jour",
+  "ihm_stats_top": "Les plus écoutées"
 }

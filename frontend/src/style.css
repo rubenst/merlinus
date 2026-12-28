@@ -8,8 +8,8 @@
 :root {
   --fond: #ECE7F8; --panneau: #FAF7FE; --carte: #FFFFFF; --surface-2: #FAF7FE;
   --bord: #E0D6F0; --line-strong: #D3C6EA;
-  --texte: #4A4470; --attenue: #7D77A6; --ink-faint: #A9A4CB;
-  --accent: #7C6EDC; --brand-ink: #FFFFFF; --brand-soft: #EDE9FC; --gold: #E9C795;
+  --texte: #322D56; --attenue: #5F5989; --ink-faint: #8A85B0;
+  --accent: #5E4FC4; --brand-ink: #FFFFFF; --brand-soft: #EDE9FC; --gold: #E9C795;
   --ok: #4BA377; --ok-soft: #DFF1E7; --danger: #D96578;
   --shadow: 0 10px 30px rgba(74,68,112,.14); --shadow-soft: 0 4px 14px rgba(74,68,112,.10);
   /* Ciel (boite d'accueil : nocturne dans les deux themes) */

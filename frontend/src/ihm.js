@@ -376,9 +376,10 @@ export async function monterIHM(app) {
     if (!host) return;
     if (!b || !b.mac) { host.hidden = true; return; }
     let d = null;
-    try { d = await DernieresEcoutes(b.mac, NB_ECOUTES); } catch (_) { /* best-effort */ }
+    try { d = await DernieresEcoutes(b.mac, 200); } catch (_) { /* best-effort */ } // tout l'historique garde
     if (b !== box()) return; // la boite active a change pendant l'appel
-    const ecoutes = (d && d.ecoutes) || [];
+    const toutes = (d && d.ecoutes) || [];
+    const ecoutes = toutes.slice(0, NB_ECOUTES);
     host.hidden = false;
     let h = '<div class="ec-tete"><div><h2 id="ecoutesTitre">' + t('ihm_ecoutes_titre') + '</h2>'
       + '<p>' + (d && d.releve ? t('ihm_ecoutes_releve', { d: esc(dateReleve(d.releve)) }) : t('ihm_ecoutes_jamais')) + '</p></div>';
@@ -391,7 +392,7 @@ export async function monterIHM(app) {
       host.innerHTML = h + (d && d.releve ? '<div class="ec-vide">' + t('ihm_ecoutes_vide') + '</div>' : '');
       return;
     }
-    h += '<div class="ec-liste">';
+    h = statistiques(toutes) + h + '<div class="ec-liste">';
     let jour = '';
     for (const e of ecoutes) {
       const j = jourBoite(e.debut);
@@ -417,6 +418,34 @@ export async function monterIHM(app) {
         + '<span class="ec-heure">' + esc(heureBoite(e.debut)) + '</span></div></li>';
     }
     host.innerHTML = h + '</ol></div>';
+  }
+  // Statistiques des 7 derniers jours, calculees sur l'historique cumule.
+  function statistiques(ecoutes) {
+    const total = ecoutes.reduce((s, e) => s + (e.minutes || 0), 0);
+    const entieres = ecoutes.filter((e) => e.duree_s > 0 && e.minutes * 60 >= e.duree_s - 60).length;
+    const duree = (m) => (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'));
+    // "Aujourd'hui" dans le meme repere que la boite : heure murale comme UTC.
+    const n = new Date();
+    const jours = [6, 5, 4, 3, 2, 1, 0].map((k) => Date.UTC(n.getFullYear(), n.getMonth(), n.getDate() - k) / 1000);
+    const parJour = jours.map((j) => ecoutes.filter((e) => jourBoite(e.debut) === jourBoite(j)).reduce((s, e) => s + (e.minutes || 0), 0));
+    const max = Math.max(1, ...parJour);
+    const cumul = new Map();
+    for (const e of ecoutes) {
+      const nom = e.serie || e.titre || '-';
+      cumul.set(nom, (cumul.get(nom) || 0) + (e.minutes || 0));
+    }
+    const top = [...cumul.entries()].sort((x, y) => y[1] - x[1]).slice(0, 5);
+    const tuile = (v, nom) => '<div class="st-tuile"><b>' + v + '</b><span>' + nom + '</span></div>';
+    const court = (j) => new Date(j * 1000).toLocaleDateString(locale(), { weekday: 'short', timeZone: 'UTC' });
+    return '<div class="ec-tete"><div><h2>' + t('ihm_stats_titre') + '</h2><p>' + t('ihm_stats_periode') + '</p></div></div>'
+      + '<div class="st-tuiles">' + tuile(duree(total), t('ihm_stats_temps')) + tuile(ecoutes.length, t('ihm_stats_nb'))
+      + tuile(entieres, t('ihm_stats_entieres')) + tuile(parJour.filter((m) => m > 0).length + ' / 7', t('ihm_stats_jours')) + '</div>'
+      + '<div class="st-blocs"><div class="st-bloc"><h3>' + t('ihm_stats_par_jour') + '</h3><div class="st-jours">'
+      + jours.map((j, i) => '<div class="st-jour" title="' + escAttr(libelleJour(j) + ' : ' + duree(parJour[i])) + '"><span>' + (parJour[i] || '') + '</span>'
+        + '<i style="height:' + Math.round(90 * parJour[i] / max) + 'px"></i><span>' + esc(court(j)) + '</span></div>').join('')
+      + '</div></div><div class="st-bloc"><h3>' + t('ihm_stats_top') + '</h3><ol class="st-top">'
+      + top.map(([nom, m]) => '<li><b>' + esc(nom) + '</b><span>' + duree(m) + '</span><div class="ec-barre"><i style="width:' + Math.round(100 * m / Math.max(1, top[0][1])) + '%"></i></div></li>').join('')
+      + '</ol></div></div>';
   }
   // Remise a l'heure (horloge de l'ordinateur) une fois par connexion. Echec
   // journalise cote Go, sans message : on ne reessaie que si la connexion etait
@@ -668,7 +697,11 @@ export async function monterIHM(app) {
           + '<p>' + t('ihm_home_empty_p', { name: esc(b.name) }) + '</p></div>';
       }
     } else {
-      host.innerHTML = '<div class="grid home">' + acc.map((s, i) => {
+      let enListe = false;
+      try { enListe = localStorage.getItem('vueAccueil') === 'liste'; } catch (_) {}
+      const bascule = '<div class="home-tete"><div class="seg vue-seg">' + [['liste', t('ihm_vue_liste')], ['icones', t('ihm_vue_icones')]]
+        .map(([v, nom]) => '<button type="button" data-vue-accueil="' + v + '" aria-pressed="' + ((v === 'liste') === enListe) + '">' + nom + '</button>').join('') + '</div></div>';
+      host.innerHTML = bascule + '<div class="grid home' + (enListe ? ' en-liste' : '') + '">' + acc.map((s, i) => {
         // Illustration haute resolution du web si connue ; sinon la version boite (128).
         const ill = s.img || ('boiteimg/' + encodeURIComponent(b.mac) + '/' + encodeURIComponent(s.uuid));
         return '<article class="card mini-card" tabindex="0" data-acc="' + i + '">'
@@ -678,6 +711,12 @@ export async function monterIHM(app) {
           + (s.src ? '<div class="serie-tagrow"><span class="link-btn">' + t('ihm_card_voir', { src: srcLabel(s.src) }) + ' →</span></div>' : '')
           + '</div></article>';
       }).join('') + '</div>';
+      host.querySelectorAll('[data-vue-accueil]').forEach((el) => el.addEventListener('click', () => {
+        const liste = el.getAttribute('data-vue-accueil') === 'liste';
+        try { localStorage.setItem('vueAccueil', liste ? 'liste' : 'icones'); } catch (_) {}
+        host.querySelector('.grid.home').classList.toggle('en-liste', liste);
+        host.querySelectorAll('[data-vue-accueil]').forEach((x) => x.setAttribute('aria-pressed', x === el));
+      }));
       host.querySelectorAll('[data-acc]').forEach((el) => {
         const s = acc[+el.getAttribute('data-acc')];
         el.addEventListener('click', () => ouvrirDepuisAccueil(s));
