@@ -226,6 +226,8 @@
   "ihm_player_erreur": "playback failed, the source is not responding.",
   "ihm_player_pos": "Playback position",
   "ihm_add_echec": "failed",
+  "ihm_arbre_cherche": "Search the box",
+  "ihm_arbre_aucun": "No matching audio.",
   "ihm_arbre_grip": "Reorder / move",
   "illed_tab_gen": "Generate",
   "illed_tab_imp": "Import",

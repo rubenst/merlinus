@@ -208,6 +208,10 @@ function shell() {
           <div class="panel">
             <div class="cat-head"><h2>${t('ihm_boite_panel2_titre')}</h2></div>
             <p class="sub">${t('ihm_boite_panel2_sub')}</p>
+            <div class="search bt-cherche">
+              <svg class="mag" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20"/></svg>
+              <input id="boxSearch" type="search" placeholder="${t('ihm_arbre_cherche')}" aria-label="${t('ihm_arbre_cherche')}">
+            </div>
             <div class="filtres niveaux"><div class="seg">
               <button type="button" data-niveaux="1" aria-pressed="false">${t('ihm_niveaux_un')}</button>
               <button type="button" data-niveaux="2" aria-pressed="true">${t('ihm_niveaux_deux')}</button>
@@ -784,6 +788,7 @@ export async function monterIHM(app) {
     const bc = q('#boxCats'); if (bc) bc.classList.remove('tree-lock');
   }
   const vueArbre = creerVueArbre({ host: q('#boxCats'), onChange: majCompteursBoite, onErreur: (m) => afficheMsg(m, 'err') });
+  q('#boxSearch').addEventListener('input', (e) => vueArbre.filtrer(e.target.value));
 
   let genArbre = 0; // chargements de la vue : seul le plus recent s'affiche
   async function chargerArbre(force) {

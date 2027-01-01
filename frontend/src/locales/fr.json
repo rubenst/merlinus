@@ -226,6 +226,8 @@
   "ihm_player_erreur": "lecture impossible, la source ne répond pas.",
   "ihm_player_pos": "Position de lecture",
   "ihm_add_echec": "échec",
+  "ihm_arbre_cherche": "Rechercher dans la boîte",
+  "ihm_arbre_aucun": "Aucun audio ne correspond.",
   "ihm_arbre_grip": "Réordonner / déplacer",
   "illed_tab_gen": "Générer",
   "illed_tab_imp": "Importer",

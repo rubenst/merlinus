@@ -827,3 +827,8 @@
 .arbre .dossier-carte .perso-tool.arme{background:var(--danger);color:#fff}
 .arbre .dossier-contenu{padding:4px 12px 8px}
 @media (max-width:760px){.arbre .dos-taille,.arbre .dos-cnt{display:none}}
+
+/* Recherche dans la boite : pas de glisser pendant le filtrage */
+.bt-cherche{margin-bottom:12px}
+#boxCats.bt-filtre [data-act="dossier"]{display:none}
+#boxCats.bt-filtre .bt-node[data-dnd] > .bt-row{cursor:default}

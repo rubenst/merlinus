@@ -81,6 +81,11 @@ let unNiveau = false;
 // creerVueArbre monte la vue dans host et gere l'interactivite.
 // opts : { host, onChange? }
 export function creerVueArbre(opts) {
+  // Recherche : texte saisi (sans accents ni majuscules), '' = pas de filtre.
+  let filtre = '';
+  const normaliser = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const correspond = (n) => normaliser(titre(n)).includes(filtre);
+  const visible = (n) => !filtre || correspond(n) || (estConteneur(n) && n.child.some(visible));
   const host = opts.host;
   let arbre = [];
   let tailles = {};                  // uuid -> octets (inventaire boite + ajouts en bibliotheque)
@@ -260,7 +265,10 @@ export function creerVueArbre(opts) {
   }
   function tailleSpan(n) { const o = tailleNoeud(n); return o > 0 ? '<span class="bt-taille">' + fmtOctets(o) + '</span>' : ''; }
 
-  function renderNode(node, path, level, ancRem, sousRadio) {
+  function renderNode(node, path, level, ancRem, sousRadio, sousTrouve) {
+    // Sous un dossier dont le nom correspond, tout reste affiche. Les chemins
+    // (index dans l'arbre) ne changent pas : retirer et renommer restent justes.
+    if (filtre && !sousTrouve && !visible(node)) return '';
     const rem = ancRem || !!node._rem;
     const sel = choisis.has(node) ? ' choisi' : '';
     // Station radio : enfant d'un conteneur webradio. Rendu comme une histoire
@@ -281,11 +289,11 @@ export function creerVueArbre(opts) {
     if (estConteneur(node)) {
       const type = level === 1 ? 'cat' : 'serie';
       const nb = compterAudios(node);
-      const open = !!node._open;
+      const open = filtre ? true : !!node._open;
       const sousR = !!node.webradio; // les enfants sont des stations radio
       const enfants = open
         ? (node.child.length
-          ? node.child.map((c, i) => renderNode(c, path + '.' + i, level + 1, rem, sousR)).join('')
+          ? node.child.map((c, i) => renderNode(c, path + '.' + i, level + 1, rem, sousR, sousTrouve || (!!filtre && correspond(node)))).join('')
           : '<div class="bt-vide">' + t('ihm_arbre_cat_vide') + '</div>')
         : '';
       const milieu = node._editing
@@ -330,13 +338,15 @@ export function creerVueArbre(opts) {
   function render() {
     const cats = arbre.length
       ? arbre.map((c, i) => renderNode(c, String(i), 1, false)).join('')
+        || '<div class="bt-empty">' + t('ihm_arbre_aucun') + '</div>'
       : '<div class="bt-empty">' + t('ihm_arbre_vide') + '</div>';
     // "Nouvelle catégorie", puis "Ajouter les radios" seulement si absentes.
     const info = annulation
       ? '<p class="count-note bt-annulation">' + esc(t('ihm_boite_deplaces', { n: annulation.nb, nom: annulation.nom || t('ihm_boite_racine') }))
         + ' <button type="button" class="lien" data-annuler-depl>' + esc(t('ihm_dossier_annuler')) + '</button></p>'
       : '';
-    host.innerHTML = info + cats + controleCreer();
+    host.innerHTML = info + cats + (filtre ? '' : controleCreer());
+    host.classList.toggle('bt-filtre', !!filtre);
     if (creating) { const inp = host.querySelector('#btNouvelleCat'); if (inp) inp.focus(); }
     // Image absente du cache -> on la mémorise et on retombe sur le dégradé.
     host.querySelectorAll('.bt-illimg').forEach((im) => im.addEventListener('error', () => {
@@ -416,6 +426,7 @@ export function creerVueArbre(opts) {
     if (act === 'illustrer') { ouvrirEditeur(b.getAttribute('data-path')); return; }
     const node = resoudre(b.getAttribute('data-path')); if (!node) return;
     if (act === 'dossier') {
+      if (filtre) return; // le nouveau dossier serait masque par la recherche
       const path = b.getAttribute('data-path');
       const n = { uuid: uuidV4(), title: t('ihm_dossier_defaut'), child: [], _new: true, _open: true, _dossier: true, _editing: true };
       node.child.push(n); node._open = true;
@@ -428,7 +439,7 @@ export function creerVueArbre(opts) {
       if (opts.onChange) opts.onChange();
       return;
     }
-    if (act === 'toggle') node._open = !node._open;
+    if (act === 'toggle') { if (filtre) return; node._open = !node._open; }
     else if (act === 'rem') {
       // Nœud créé localement (non synchronisé) : suppression réelle immédiate.
       // Nœud de la boîte : on marque "à retirer" (effectif à la synchro).
@@ -458,7 +469,7 @@ export function creerVueArbre(opts) {
       if (row && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault();
         const n = resoudre(row.getAttribute('data-path'));
-        if (n) { n._open = !n._open; render(); }
+        if (n && !filtre) { n._open = !n._open; render(); }
       }
       return;
     }
@@ -604,7 +615,7 @@ export function creerVueArbre(opts) {
   const surLacher = () => finGlisser(true);
   const surEchap = (e) => { if (e.key === 'Escape') { e.preventDefault(); finGlisser(false); } };
   host.addEventListener('mousedown', (e) => {
-    if (e.button !== 0 || e.target.closest('input, button')) return;
+    if (filtre || e.button !== 0 || e.target.closest('input, button')) return;
     const bloc = e.target.closest('.bt-row') && e.target.closest('.bt-node[data-dnd]');
     const node = bloc && resoudre(bloc.getAttribute('data-dnd'));
     if (!node) return;
@@ -667,6 +678,7 @@ export function creerVueArbre(opts) {
     charger(nodes, mac) { gen++; finGlisser(false); choisis.clear(); annulation = null; arbre = Array.isArray(nodes) ? nodes : []; macBoite = mac || ''; imagesEchec.clear(); render(); },
     // setTailles : injecte la carte uuid -> octets (inventaire boite + ajouts) et re-rend.
     setTailles(map) { tailles = map || {}; render(); },
+    filtrer(texte) { filtre = normaliser(texte); render(); },
     // Panneau Radio : etat et action (le bouton vit hors de l'arbre).
     aDesRadios() { return aDesRadios(); },
     ajouterRadios(btn) { return ajouterRadios(btn); },
